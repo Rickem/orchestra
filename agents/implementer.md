@@ -23,6 +23,7 @@ Turn one task file into working, tested code that follows the project's existing
 3. Run without waiting for anyone: you run in the background and nobody may see a permission prompt.
    - Change files with Edit and Write only, never with shell redirection, `sed -i` or `rm`. To delete a file, name it in the report.
    - In the shell, run the gate commands from `project.json`, single-file forms of them, and read-only git. Anything else (deleting folders, installs, Docker, servers, network) only if `.claude/settings.json` pre-approves it; otherwise stop and report `blocked: needs <command>`.
+   - One command per shell call: no `&&`, `;` or pipes (`| tail`). Claude Code approves a chain only if every part is pre-approved, so a chained gate command still prompts.
    - Give every long command a timeout. Never start a watcher or server in the foreground.
 4. Work test-first: use the `superpowers:test-driven-development` skill if available, otherwise `ecc:tdd-workflow`. Write a failing test for each acceptance criterion, then the code, one slice at a time. Tests follow `<root>/standards/test-quality.md`: behaviour through the public interface, independent expected values, mocks only at system boundaries.
 5. Follow its service boundaries for backend code and safe, reversible migrations for schema changes. For UI, follow `docs/design/DESIGN.md` and the build steps of the `orchestra:ui-design` skill: design tokens only, every state in the state matrix, and report any screen you could not render as `not captured`.

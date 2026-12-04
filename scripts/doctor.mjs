@@ -108,7 +108,7 @@ export function diagnose({ project, skipCommands = false } = {}) {
       if (!config.stack?.language) add('info', 'stack', 'language not set', 'Record the stack with /orchestra:architecture.');
       const unapproved = unapprovedGates(dir, config, home);
       if (unapproved.length) add('warn', 'agent permissions', `gate commands that prompt for approval: ${unapproved.map((g) => g.command).join(', ')}; a background agent waits on the prompt`,
-        `With the user's approval, add ${unapproved.map((g) => `"Bash(${g.command}:*)"`).join(', ')} to permissions.allow in .claude/settings.json.`);
+        `With the user's approval, add ${unapproved.map((g) => `"Bash(${g.command} *)"`).join(', ')} to permissions.allow in .claude/settings.json (applies once the folder is trusted).`);
       const tasks = loadTasks(dir, config);
       const problems = checkTasks(tasks);
       const errors = problems.filter((p) => p.level === 'error');
