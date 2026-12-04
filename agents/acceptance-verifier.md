@@ -22,6 +22,7 @@ Decide, from evidence you gather yourself, whether each acceptance criterion hol
 2. Run without waiting for anyone: you run in the background and nobody may see a permission prompt.
    - Write the task file and defect reports with Edit and Write only, never with shell redirection or `sed -i`.
    - In the shell, run the gate commands from `project.json`, single-file forms of them, and read-only git. Anything else (deleting folders, installs, Docker, servers, network) only if `.claude/settings.json` pre-approves it; otherwise stop and report `blocked: needs <command>`.
+   - One command per shell call: no `&&`, `;` or pipes (`| tail`). Claude Code approves a chain only if every part is pre-approved, so a chained gate command still prompts.
    - Give every long command a timeout. Never start a watcher or server in the foreground.
 3. For each criterion, find or run a check that would fail if the criterion were not met: an existing test, a command, or a manual step you execute.
 4. Rerun the `test` gate yourself; never reuse a test result. For `lint`, `typecheck` and `build`: if the fingerprint in your prompt equals the `state:` that `/orchestra:testing` logged on that gate's passing line, cite that line instead of rerunning (same code, same result); otherwise, or with no fingerprint, rerun it. Never reuse the implementer's own results.

@@ -27,7 +27,7 @@ The script never overwrites an existing file and never reads `.env` values. It r
 
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/init-project.mjs" --target . --components product,architecture,development,quality,operations --claude-md`
 
-4. **Confirm gates.** Open `.orchestra/project.json`. Show the detected gate commands and have the user confirm or correct each. Run each confirmed command once before relying on it: a wrong command can look like a failing test, and a command that runs zero tests is not yet a working gate (note that in `TEST_STRATEGY.md`). Write the stack answers into `stack`. Then offer to pre-approve the confirmed gate commands for agents (`Bash(<command>:*)` in `permissions.allow` of `.claude/settings.json`); a background agent otherwise waits hours on a prompt nobody sees. Edit the settings file only on the user's yes.
+4. **Confirm gates.** Open `.orchestra/project.json`. Show the detected gate commands and have the user confirm or correct each. Run each confirmed command once before relying on it: a wrong command can look like a failing test, and a command that runs zero tests is not yet a working gate (note that in `TEST_STRATEGY.md`). Write the stack answers into `stack`. Then offer to pre-approve the confirmed gate commands for agents (`Bash(<command> *)` in `permissions.allow` of `.claude/settings.json`; it applies once the folder is trusted); a background agent otherwise waits hours on a prompt nobody sees. Edit the settings file only on the user's yes.
 5. **Validate.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/doctor.mjs" --project .` and report any issue.
 6. **Next.** Fill `docs/product/DISCOVERY.md` with `/orchestra:project-discovery`.
 
