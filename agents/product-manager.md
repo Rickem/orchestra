@@ -40,12 +40,11 @@ Produce requirements that an engineer can implement and a tester can verify with
 
 ## Completion report
 
-15 lines at most:
+In the shape of `standards/concise-output.md`, only the lines that apply:
 
 ```
-Wrote: docs/product/PRD.md, docs/product/REQUIREMENTS.md
-Requirements: N functional (M must), K non-functional
-Open questions: N — the three that block most, one line each
-Conflicts found: one line each | none
-Needs your approval: requirements as drafted
+🔴 Urgent: FR-003 contradicts FR-007: <short>
+🟡 Needs you: approve the requirements as drafted; Q1 <short>; Q2 <short>
+🟢 Done: PRD.md, REQUIREMENTS.md: N functional (M must), K non-functional, N open questions
+Not checked: <assumption not confirmed> | nothing
 ```

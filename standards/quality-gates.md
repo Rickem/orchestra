@@ -51,3 +51,5 @@ Order: command gates, then review (code review, security review if needed, desig
 Each task file ends with a `## Verification log`. One line per check:
 
 `YYYY-MM-DD | gate | ran: <command> | pass/fail | note`
+
+`/orchestra:testing` adds `state:<hash>` from `scripts/code-state.mjs` to the note. A deterministic gate (`lint`, `typecheck`, `build`) that passed on the same state need not rerun; `test` always reruns at acceptance.

@@ -9,8 +9,10 @@ import { parseFrontmatter, loadTasks, checkTasks } from '../scripts/lib/tasks.mj
 import { isSecretFile, findSecrets } from '../scripts/lib/secrets.mjs';
 import { init, detect } from '../scripts/init-project.mjs';
 import { renderBoard, summary } from '../scripts/board.mjs';
-import { diagnose } from '../scripts/doctor.mjs';
+import { diagnose, unapprovedGates } from '../scripts/doctor.mjs';
 import { validate } from '../scripts/validate-factory.mjs';
+import { measure, format } from '../scripts/metrics.mjs';
+import { codeState } from '../scripts/code-state.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'orchestra-test-'));
@@ -128,6 +130,22 @@ test('init creates files, preserves existing ones and is idempotent', () => {
   assert.deepEqual(forced.created, ['docs/product/PRD.md']);
 });
 
+test('init replaces only the orchestra block in CLAUDE.md when forced', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# Mine\n\n<!-- orchestra:start -->\nold rules\n<!-- orchestra:end -->\n\n## After\n');
+  const skipped = init({ target: dir, claudeMd: true, components: [] });
+  assert.ok(skipped.skipped.some((s) => s.startsWith('CLAUDE.md')));
+  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /old rules/);
+  const r = init({ target: dir, claudeMd: true, components: [], force: ['CLAUDE.md'] });
+  assert.deepEqual(r.updated, ['CLAUDE.md (orchestra block)']);
+  const text = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
+  assert.doesNotMatch(text, /old rules/);
+  assert.match(text, /^# Mine\n/);
+  assert.match(text, /🔴 Urgent:/);
+  assert.match(text, /## After\n$/);
+  assert.equal(text.match(/orchestra:start/g).length, 1);
+});
+
 test('init installs only the selected components and rejects unknown ones', () => {
   const dir = tmp();
   init({ target: dir, components: ['quality'] });
@@ -237,6 +255,76 @@ test('doctor passes on a freshly initialised project', () => {
   init({ target: dir, claudeMd: true });
   const r = diagnose({ skipCommands: true, project: dir }).filter((x) => ['project config', 'tasks'].includes(x.check));
   assert.deepEqual(r.map((x) => x.level), ['ok', 'ok']);
+});
+
+test('doctor lists gate commands that would make a background agent wait for approval', () => {
+  const home = tmp();
+  const dir = tmp();
+  const config = { gates: { test: { command: 'pnpm test' }, lint: { command: 'pnpm lint' }, build: { command: 'pnpm build' }, codeReview: { command: 'manual' } } };
+  assert.deepEqual(unapprovedGates(dir, config, home).map((g) => g.name), ['test', 'lint', 'build']);
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude/settings.json'), JSON.stringify({ permissions: { allow: ['Bash(pnpm test:*)', 'Bash(pnpm lint)', 'Read'] } }));
+  assert.deepEqual(unapprovedGates(dir, config, home).map((g) => g.name), ['build']);
+  fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'bypassPermissions' } }));
+  assert.deepEqual(unapprovedGates(dir, config, home), []);
+});
+
+test('code state ignores docs and changes with any code change, committed or not', () => {
+  const dir = tmp();
+  const g = (...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd: dir });
+  g('init', '-q');
+  fs.mkdirSync(path.join(dir, 'src'));
+  fs.mkdirSync(path.join(dir, 'docs'));
+  fs.writeFileSync(path.join(dir, 'src/a.js'), 'a');
+  fs.writeFileSync(path.join(dir, 'docs/T-001.md'), 'log');
+  g('add', '.'); g('commit', '-qm', 'x');
+  const s0 = codeState(dir);
+  assert.match(s0, /^[0-9a-f]{12}$/);
+  fs.writeFileSync(path.join(dir, 'docs/T-001.md'), 'log\n2026-01-01 | test | pass');
+  assert.equal(codeState(dir), s0);
+  fs.writeFileSync(path.join(dir, 'src/a.js'), 'b');
+  const s1 = codeState(dir);
+  assert.notEqual(s1, s0);
+  fs.writeFileSync(path.join(dir, 'src/new.js'), 'n');
+  assert.notEqual(codeState(dir), s1);
+});
+
+test('metrics measures run time, approval waits, checks, idle gaps and report length', () => {
+  const home = tmp();
+  const proj = tmp();
+  const key = path.resolve(proj).replace(/[^A-Za-z0-9]/g, '-');
+  const sess = path.join(home, 'projects', key, 's1');
+  fs.mkdirSync(path.join(sess, 'subagents'), { recursive: true });
+  const at = (min) => new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString();
+  const use = (min, id, name, input) => ({ type: 'assistant', timestamp: at(min), message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const res = (min, id, text = 'ok') => ({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+  const run = [
+    use(0, 'a', 'Bash', { command: 'npm test' }), res(1, 'a'),
+    use(2, 'b', 'Bash', { command: 'rm -rf dist && cat src/x.js' }), res(42, 'b'),
+    use(43, 'c', 'SubagentHandback', { message: 'T-001 done\nTest: pass' }), res(43, 'c'),
+    // Idle for a day, then a follow-up of one minute.
+    { type: 'user', timestamp: at(60 * 24), message: { content: 'follow-up' } }, use(60 * 24 + 1, 'd', 'Read', { file_path: 'x' }), res(60 * 24 + 1, 'd'),
+  ];
+  fs.writeFileSync(path.join(sess, 'subagents/agent-1.jsonl'), run.map((e) => JSON.stringify(e)).join('\n'));
+  fs.writeFileSync(path.join(sess, 'subagents/agent-1.meta.json'), JSON.stringify({ agentType: 'orchestra:implementer' }));
+  const main = [
+    { type: 'user', timestamp: at(0), message: { content: 'build it' } },
+    { type: 'assistant', timestamp: at(1), message: { content: [{ type: 'text', text: 'one two three' }] } },
+    { type: 'user', timestamp: at(2), message: { content: 'next' } },
+  ];
+  fs.writeFileSync(path.join(home, 'projects', key, 's1.jsonl'), main.map((e) => JSON.stringify(e)).join('\n'));
+
+  const r = measure(proj, { home });
+  const a = r.agents[0];
+  assert.equal(a.agent, 'orchestra:implementer');
+  assert.equal(Math.round(a.totalMinutes), 44);
+  assert.equal(Math.round(a.stuckMinutes), 40);
+  assert.equal(r.stalls.top[0].cause, 'approval wait');
+  assert.equal(a.checksPerRun, 1);
+  assert.equal(a.reportLinesMax, 2);
+  assert.equal(r.replies.medianWords, 3);
+  assert.match(format(r), /orchestra:implementer \| 1 \| 44m/);
+  assert.equal(format(measure(tmp(), { home })), 'No session transcripts found for this project.');
 });
 
 test('the factory repository passes its own validation', () => {

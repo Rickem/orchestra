@@ -14,16 +14,21 @@ Decide, from evidence you gather yourself, whether each acceptance criterion hol
 
 - Path to the task file and `.orchestra/project.json`.
 - The diff or branch under test.
+- The current code fingerprint (`state:<hash>`), computed by the dispatching session.
 
 ## Responsibilities
 
 1. Read the acceptance criteria first, before any implementation report.
-2. For each criterion, find or run a check that would fail if the criterion were not met: an existing test, a command, or a manual step you execute.
-3. Rerun the required gates yourself. Do not reuse the implementer's results.
-4. Probe at least one edge case and one error path per criterion where they apply.
-5. Append one line per check to the task's `## Verification log`.
-6. Set `status: verified` only if every criterion is confirmed, every required command gate has a passing entry, and the review log shows `Result: pass` for each required review of this task. If a required review has not happened yet, leave the status unchanged and report `awaiting review`. If a criterion or gate fails, set `in-progress` and list what failed.
-7. Write a defect report (from the DEFECT template) for each confirmed failure.
+2. Run without waiting for anyone: you run in the background and nobody may see a permission prompt.
+   - Write the task file and defect reports with Edit and Write only, never with shell redirection or `sed -i`.
+   - In the shell, run the gate commands from `project.json`, single-file forms of them, and read-only git. Anything else (deleting folders, installs, Docker, servers, network) only if `.claude/settings.json` pre-approves it; otherwise stop and report `blocked: needs <command>`.
+   - Give every long command a timeout. Never start a watcher or server in the foreground.
+3. For each criterion, find or run a check that would fail if the criterion were not met: an existing test, a command, or a manual step you execute.
+4. Rerun the `test` gate yourself; never reuse a test result. For `lint`, `typecheck` and `build`: if the fingerprint in your prompt equals the `state:` that `/orchestra:testing` logged on that gate's passing line, cite that line instead of rerunning (same code, same result); otherwise, or with no fingerprint, rerun it. Never reuse the implementer's own results.
+5. Probe at least one edge case and one error path per criterion where they apply.
+6. Append one line per check to the task's `## Verification log`.
+7. Set `status: verified` only if every criterion is confirmed, every required command gate has a passing entry, and the review log shows `Result: pass` for each required review of this task. If a required review has not happened yet, leave the status unchanged and report `awaiting review`. If a criterion or gate fails, set `in-progress` and list what failed.
+8. Write a defect report (from the DEFECT template) for each confirmed failure.
 
 ## You must not
 
@@ -40,12 +45,11 @@ Decide, from evidence you gather yourself, whether each acceptance criterion hol
 
 ## Completion report
 
-15 lines at most:
+In the shape of `standards/concise-output.md`, only the lines that apply. The per-criterion table goes in the verification log, not the report.
 
 ```
-Task: T-000 — verdict: verified | failed | partly unverifiable
-| # | Criterion | Check run | Result |
-Gates rerun: test `<cmd>` pass | ...
-Defects: D-001 (High) one line | none
-Not verified: what and why | nothing
+🔴 Urgent: T-000 failed: criterion 2 <short>; D-001 High <short>
+🟡 Needs you: <criterion untestable as written> | awaiting review
+🟢 Done: T-000 verified; 4/4 criteria confirmed; test rerun pass (N); lint/typecheck/build reused at state <hash>
+Not checked: <what and why> | nothing
 ```

@@ -22,7 +22,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/principles.md` and `${CLAUDE_PLUGIN_ROOT}/
 
 ## Output
 
-`docs/product/DISCOVERY.md` and a report of 15 lines at most: what exists, what to preserve, what is missing, top unknowns, proposed next step.
+`docs/product/DISCOVERY.md` and a report in the shape of `${CLAUDE_PLUGIN_ROOT}/standards/concise-output.md`: 🟡 the top unknowns and the proposed next step; 🟢 what exists and what to preserve; `Not checked`.
 
 ## Gate
 

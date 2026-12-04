@@ -30,7 +30,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/severity.md`, `${CLAUDE_PLUGIN_ROOT}/stand
 
 ## Output
 
-Scope and limits in two lines, then findings one line each, then `Result: pass | blocked`.
+Findings one line each, then `🔴 Urgent: blocked (…)` or `🟢 Done: Result: pass`, then `Not checked:` with the scope limits. The review log keeps the plain `Result:` line.
 
 ## Gate
 

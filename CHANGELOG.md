@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 — 2026-12-03
+
+Measured before changing: see `docs/governance/METRICS_BASELINE.md` and ADR-0004.
+
+- New `/orchestra:metrics` (`scripts/metrics.mjs`): run time per agent, commands stuck waiting for approval, check commands per run, report and reply length, from local transcripts.
+- New `/orchestra:retro`: ranks measured costs and review misses and proposes fixes (pre-approved commands, automated checks over written rules, pointers over exploration). Applies nothing without approval.
+- No waiting on prompts: implementer and verifier change files with Edit/Write, run only gate commands, single-file forms, read-only git and pre-approved commands, and otherwise report `blocked`. Doctor lists gate commands that would prompt; `init` offers to pre-approve them. Implementer stops after three failed fix attempts.
+- Tests run once: focused test files and typecheck while working, each gate once at the end. `/orchestra:testing` logs a code fingerprint (`scripts/code-state.mjs`); the verifier always reruns tests and reuses lint, typecheck and build results only on identical code.
+- Reports have one shape everywhere: 🔴 Urgent, 🟡 Needs you, 🟢 Done, Not checked, about 80 words. The project `CLAUDE.md` block carries it, so it governs the main session's replies too.
+- Code review has two axes in parallel: code (ECC reviewers, plus the new `standards/code-smells.md` baseline and `standards/test-quality.md`) and spec (new `spec-reviewer` agent: missing, unrequested or wrong work against the acceptance criteria).
+- Practices adapted from Matt Pocock's skills (MIT), credited in each file; his repository is not an upstream.
+- Unchanged on purpose: agents keep the session model; task slicing (size did not predict time); the verifier's edge-case probing.
+- Migration: run the doctor. Pre-approve the gate commands it lists, and refresh the `CLAUDE.md` block with `init --claude-md --force CLAUDE.md` (replaces the block only).
+- Not tested: a live lifecycle run on 0.3.0; whether the metrics move. Compare with `metrics --since <install date>` after a sprint.
+
 ## 0.2.0 — 2026-11-26
 
 - New skill `/orchestra:ui-design` with three modes: `direct` (direction, tokens, components, interactions and screen states before code), `build` (design discipline during a UI task) and `review` (evidence-based review of the rendered result; reports only). Covers websites, web apps and Flutter. Ten reference files, no scripts, no runtime dependency on any source skill.
