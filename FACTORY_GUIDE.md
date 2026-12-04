@@ -28,6 +28,8 @@ Not every task needs every agent. The tier decides. On the standard and full tie
 | `/orchestra:project-handover` | The project | `HANDOVER.md` | No |
 | `/orchestra:board` | Task files | Text summary or HTML board | No |
 | `/orchestra:doctor` | — | Setup report | No |
+| `/orchestra:metrics` | Session transcripts | Time per agent, approval waits, checks per run, report length | No |
+| `/orchestra:retro` | Metrics, review log, defects | Ranked proposals with evidence | Yes, before applying any |
 
 `init` and `release` run only when you invoke them.
 
@@ -80,7 +82,7 @@ It scales to the work: a small change follows the design file and skips the rest
 
 ## Output style
 
-Every report and comment follows [`standards/concise-output.md`](standards/concise-output.md): result first, 15 lines at most, one line per finding, code comments only for a non-obvious why.
+Every report and comment follows [`standards/concise-output.md`](standards/concise-output.md): 🔴 Urgent, 🟡 Needs you, 🟢 Done and Not checked lines, about 80 words, one line per finding, code comments only for a non-obvious why.
 
 ## What needs your approval, always
 

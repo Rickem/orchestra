@@ -132,7 +132,7 @@ export function init({ target, dryRun = false, components = Object.keys(COMPONEN
     DETECTED: detectedMarkdown(d),
     ENV_VARS: d.envVars.length ? d.envVars.map((v) => `- \`${v}\``).join('\n') : '_None found in example env files._',
   };
-  const result = { target: dir, dryRun, detected: d, created: [], skipped: [], appended: [] };
+  const result = { target: dir, dryRun, detected: d, created: [], skipped: [], appended: [], updated: [] };
   const forced = force.map((f) => f.replace(/\\/g, '/'));
   const write = (rel, content) => {
     const file = path.join(dir, rel);
@@ -164,7 +164,12 @@ export function init({ target, dryRun = false, components = Object.keys(COMPONEN
     const file = path.join(dir, 'CLAUDE.md');
     const block = fs.readFileSync(path.join(TEMPLATES, 'project/CLAUDE.block.md'), 'utf8');
     const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (current.includes('<!-- orchestra:start -->')) result.skipped.push('CLAUDE.md (orchestra block already present)');
+    const existing = /<!-- orchestra:start -->[\s\S]*?<!-- orchestra:end -->\r?\n?/.exec(current);
+    if (existing && forced.includes('CLAUDE.md')) {
+      // Replaces only the orchestra block; the rest of CLAUDE.md is untouched.
+      result.updated.push('CLAUDE.md (orchestra block)');
+      if (!dryRun) fs.writeFileSync(file, current.replace(existing[0], () => (block.endsWith('\n') ? block : block + '\n')));
+    } else if (existing) result.skipped.push('CLAUDE.md (orchestra block already present; --force CLAUDE.md replaces the block only)');
     else {
       result.appended.push('CLAUDE.md');
       if (!dryRun) fs.writeFileSync(file, current ? current.replace(/\s*$/, '\n\n') + block : block);
@@ -195,6 +200,7 @@ function main(argv) {
   console.log(`Env var names: ${d.envVars.length ? d.envVars.join(', ') : 'none found'}`);
   for (const f of r.created) console.log(`  ${r.dryRun ? 'would create' : 'created'}  ${f}`);
   for (const f of r.appended) console.log(`  ${r.dryRun ? 'would append' : 'appended'}  ${f}`);
+  for (const f of r.updated) console.log(`  ${r.dryRun ? 'would update' : 'updated'}  ${f}`);
   for (const f of r.skipped) console.log(`  skipped (exists)  ${f}`);
   if (!r.dryRun) console.log('Next: confirm gate commands in .orchestra/project.json, then run the doctor.');
   return 0;

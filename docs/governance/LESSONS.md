@@ -18,5 +18,8 @@ Lessons move from a project into the factory only by hand, after review. Nothing
 | L-001 | 2026-11-21 | A test command must be run once before it is recorded as a gate; a wrong command can look like a failing test. | `skills/init/SKILL.md` step 4 (confirm gate commands) | 0.1.0 | approved |
 | L-002 | 2026-11-21 | A plugin change must carry a new version before it is installed; the installed copy is a cached snapshot that is not refreshed while the version number is unchanged, so it can drift from the source. | `docs/governance/MAINTENANCE.md` (routine table: bump versions together) | 0.1.2 | approved |
 | L-003 | 2026-11-21 | A safety hook that returns "ask" must be tested in each permission mode; a prompt that never appears is no control. | `hooks/scripts/guard.mjs`, `hooks/README.md` | 0.1.2 | approved |
+| L-004 | 2026-12-03 | A background agent that hits a permission prompt waits until someone looks, up to 10 hours. Pre-approve gate commands and change files through Edit/Write. | `agents/implementer.md`, `agents/acceptance-verifier.md`, `scripts/doctor.mjs`, `skills/init/SKILL.md` | 0.3.0 | approved |
+| L-005 | 2026-12-03 | Agents ran the full suite after nearly every edit (22–30 check commands per task). Focused tests while working, each gate once at the end. | `agents/implementer.md`, `skills/feature-implementation/SKILL.md` | 0.3.0 | approved |
+| L-006 | 2026-12-03 | A length limit nobody enforces is not met; the main session's replies were governed by no orchestra rule. One report shape, in the `CLAUDE.md` block too. | `standards/concise-output.md`, `templates/project/CLAUDE.block.md` | 0.3.0 | approved |
 
 L-001 came from building the sample project: `node --test test/` fails on Node 22 for a reason unrelated to the code.

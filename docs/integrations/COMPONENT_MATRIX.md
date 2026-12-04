@@ -17,7 +17,7 @@ Decision values: **reuse** (called as-is), **wrap** (called inside an orchestra 
 | Debugging | reuse | superpowers `systematic-debugging` | — | Same |
 | Verify before done | reuse | superpowers `verification-before-completion` | Verification log | Same |
 | Worktrees, parallel dispatch | reuse | superpowers `using-git-worktrees`, `dispatching-parallel-agents` | File-ownership check | Matches the Git safety rules |
-| Code review | wrap | ECC `code-reviewer` agent (plus language reviewers) | Severity policy, review log, blocking gate | Independent context, many language variants |
+| Code review | wrap | ECC `code-reviewer` agent (plus language reviewers) | Severity policy, review log, blocking gate, smell baseline, spec axis (`spec-reviewer`) | Independent context, many language variants |
 | Security review | wrap | ECC `security-reviewer` agent | Scope and limits statement, blocking gate | Same |
 | Database review | reuse | ECC `database-reviewer` agent | — | Covers migrations and data-layer authorization |
 | Acceptance verification | custom | `acceptance-verifier` agent | — | No upstream verifies criteria independently of the author |

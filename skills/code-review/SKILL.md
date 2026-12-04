@@ -1,11 +1,13 @@
 ---
 name: code-review
-description: Use to get an independent review of an orchestra task's actual diff for correctness, security, data integrity, regressions and maintainability, with findings by severity logged to the review log. Reports only; does not change code unless asked to fix findings.
+description: Use to get an independent review of an orchestra task's actual diff on two axes - code (correctness, security, data integrity, regressions, design) and spec (does it build what the task asked) - with findings by severity logged to the review log. Reports only; does not change code unless asked to fix findings.
 ---
 
 # Code review
 
 Read `${CLAUDE_PLUGIN_ROOT}/standards/severity.md` and `${CLAUDE_PLUGIN_ROOT}/standards/concise-output.md` first.
+
+Two axes, reviewed apart so a pass on one cannot hide a failure on the other: **code** (is it correct, safe and well made?) and **spec** (does it build what the task asked for?).
 
 ## Inputs
 
@@ -15,10 +17,12 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/severity.md` and `${CLAUDE_PLUGIN_ROOT}/st
 ## Steps
 
 1. **Get the diff.** `git diff <base>...HEAD` or `git diff` for uncommitted work. If there is no diff, stop. Review code, tests and configuration; leave task files and the review log out of it.
-2. **Dispatch one reviewer.** Send the diff and the task's acceptance criteria to the `ecc:code-reviewer` agent, in a fresh context without the implementer's explanation. Ask for line numbers of the source file, not of the diff, and check any cited line before logging it. If a language-specific ECC reviewer matches the stack (for example `ecc:typescript-reviewer`, `ecc:python-reviewer`), use it together with the general one for the same pass. Fallback when ECC is missing: the built-in `/code-review`.
-   Do not also run gstack `/review` on the same diff; one owner per review.
-3. **Check scope.** Flag any changed file outside the task's `files` list and any behaviour the task did not ask for.
-4. **Classify.** Give each finding a severity and mark it confirmed or potential. Drop style nits a linter would catch.
+2. **Dispatch both axes in one message**, so they run in parallel, each in a fresh context without the implementer's explanation. Give pointers (the diff command, file paths), not pasted content, and ask each for under 400 words.
+   - **Code axis:** `ecc:code-reviewer`, plus the language-specific ECC reviewer that matches the stack (for example `ecc:typescript-reviewer`). Point it at the project's documented standards (`CONTRIBUTING.md`, coding-standards files, ADRs), `${CLAUDE_PLUGIN_ROOT}/standards/code-smells.md` as a judgement-call baseline the project's standards override, and `${CLAUDE_PLUGIN_ROOT}/standards/test-quality.md` for the tests in the diff. Fallback when ECC is missing: the built-in `/code-review`.
+   - **Spec axis:** `orchestra:spec-reviewer` with the diff command and the task path.
+   Ask for line numbers of the source file, not of the diff, and check any cited line before logging it. Do not also run gstack `/review` on the same diff; one owner per review.
+3. **Check scope.** Flag any changed file outside the task's `files` list.
+4. **Classify.** Give each finding a severity, mark it confirmed or potential, and keep its axis (`code` or `spec`). Drop style nits a linter would catch.
 5. **Log.** Append a block to `docs/quality/REVIEW_LOG.md`: date, task, reviewer, scope and limits, one line per finding, result.
 6. **Do not edit code.** If the user asks for fixes, hand the findings to `/orchestra:feature-implementation`, then review the new diff.
 
@@ -26,9 +30,9 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/severity.md` and `${CLAUDE_PLUGIN_ROOT}/st
 
 Findings, one line each, most severe first:
 
-`[Severity][confirmed|potential] path:line — problem. Fix: action.`
+`[Severity][confirmed|potential][code|spec] path:line — problem. Fix: action.`
 
-Then one line: `Result: pass | blocked (N Critical, N High)`.
+Then one line: `🔴 Urgent: blocked (N Critical, N High)` or `🟢 Done: Result: pass (N Medium, N Low)`. The review log keeps the plain `Result:` line.
 
 ## Gate
 
@@ -39,4 +43,4 @@ Any open Critical or High finding blocks the task. Only the user can waive one; 
 1. If the task needs a security review (see the lifecycle standard) and none is logged for this change, run `/orchestra:security-review` first.
 2. If the task touches UI and its tier is `standard` or `full`, run `/orchestra:ui-design review` next. It must pass, and it takes over the two steps below.
 3. `light` tier: set the task to `verified` and add a verification-log line naming the review.
-4. `standard` and `full` tiers: dispatch `orchestra:acceptance-verifier` with the task path. It rechecks every criterion itself and sets `verified`.
+4. `standard` and `full` tiers: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/code-state.mjs" --project .`, then dispatch `orchestra:acceptance-verifier` with the task path and the printed `state:<hash>`. It rechecks every criterion itself and sets `verified`.

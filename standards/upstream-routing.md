@@ -14,7 +14,9 @@ One owner per capability. Orchestra skills call the owner by name and add gates,
 | Debugging | superpowers `systematic-debugging` | gstack `/investigate` |
 | Verify before claiming done | superpowers `verification-before-completion` | ECC skill `ecc:verification-loop` |
 | Worktrees and parallel dispatch | superpowers `using-git-worktrees`, `dispatching-parallel-agents` | `parallel-work.md` by hand |
-| Code review | ECC agent `ecc:code-reviewer` (plus the matching language reviewer) | Built-in `/code-review` |
+| Code review, code axis | ECC agent `ecc:code-reviewer` (plus the matching language reviewer) | Built-in `/code-review` |
+| Code review, spec axis | orchestra `spec-reviewer` agent | — |
+| Retrospective | orchestra `/orchestra:retro` | — |
 | Security review | ECC agent `ecc:security-reviewer` | Built-in `/security-review` |
 | Database review | ECC agent `ecc:database-reviewer` | `ecc:code-reviewer` |
 | Browser QA | gstack `/qa-only` (report) or `/qa` (fix) | ECC agent `ecc:e2e-runner` |

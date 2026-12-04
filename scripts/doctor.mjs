@@ -37,6 +37,24 @@ function locateUpstream(u, home) {
   };
 }
 
+// Gate commands that a background agent can run without a permission prompt. An agent waiting
+// on a prompt nobody sees was the largest single cost in the 0.2.0 baseline (METRICS_BASELINE.md).
+export function unapprovedGates(dir, config, home = claudeHome()) {
+  const settings = [path.join(dir, '.claude', 'settings.json'), path.join(dir, '.claude', 'settings.local.json'), path.join(home, 'settings.json')]
+    .map(readJson).filter(Boolean);
+  if (settings.some((s) => s.permissions?.defaultMode === 'bypassPermissions')) return [];
+  const rules = settings.flatMap((s) => s.permissions?.allow ?? [])
+    .map((r) => /^Bash\((.*)\)$/.exec(r)?.[1]).filter((r) => r !== undefined);
+  const allowed = (cmd) => rules.some((r) => {
+    if (r === '' || r === '*') return true;
+    const prefix = r.replace(/(:\*|\s\*|\*)$/, '');
+    return prefix !== r ? cmd.startsWith(prefix) : cmd === r;
+  });
+  return Object.entries(config.gates ?? {})
+    .filter(([, g]) => g?.command && g.command !== 'manual' && !allowed(g.command))
+    .map(([name, g]) => ({ name, command: g.command }));
+}
+
 export function diagnose({ project, skipCommands = false } = {}) {
   const out = [];
   const add = (level, check, detail, fix) => out.push({ level, check, detail, ...(fix ? { fix } : {}) });
@@ -88,14 +106,19 @@ export function diagnose({ project, skipCommands = false } = {}) {
       for (const [name, g] of Object.entries(config.gates ?? {}))
         if (g.required && !g.command) add('warn', `gate ${name}`, 'required but has no command', `Set gates.${name}.command in .orchestra/project.json.`);
       if (!config.stack?.language) add('info', 'stack', 'language not set', 'Record the stack with /orchestra:architecture.');
+      const unapproved = unapprovedGates(dir, config, home);
+      if (unapproved.length) add('warn', 'agent permissions', `gate commands that prompt for approval: ${unapproved.map((g) => g.command).join(', ')}; a background agent waits on the prompt`,
+        `With the user's approval, add ${unapproved.map((g) => `"Bash(${g.command}:*)"`).join(', ')} to permissions.allow in .claude/settings.json.`);
       const tasks = loadTasks(dir, config);
       const problems = checkTasks(tasks);
       const errors = problems.filter((p) => p.level === 'error');
       add(errors.length ? 'fail' : 'ok', 'tasks', `${tasks.length} task(s), ${errors.length} error(s), ${problems.length - errors.length} warning(s)`,
         errors.length ? 'Run the board with --check for details.' : undefined);
       const claudeMd = path.join(dir, 'CLAUDE.md');
-      if (!fs.existsSync(claudeMd) || !fs.readFileSync(claudeMd, 'utf8').includes('<!-- orchestra:start -->'))
-        add('info', 'CLAUDE.md', 'no orchestra block', 'Optional: rerun init with --claude-md.');
+      const md = fs.existsSync(claudeMd) ? fs.readFileSync(claudeMd, 'utf8').replace(/\r\n/g, '\n') : '';
+      const block = fs.readFileSync(path.join(ROOT, 'templates', 'project', 'CLAUDE.block.md'), 'utf8').replace(/\r\n/g, '\n').trim();
+      if (!md.includes('<!-- orchestra:start -->')) add('info', 'CLAUDE.md', 'no orchestra block', 'Optional: rerun init with --claude-md.');
+      else if (!md.includes(block)) add('info', 'CLAUDE.md', 'orchestra block differs from this factory version', "With the user's approval, rerun init with --claude-md --force CLAUDE.md; it replaces the block only.");
     }
   }
   return out;

@@ -1,0 +1,30 @@
+---
+name: metrics
+description: Use to measure how orchestra runs spend their time on this project - run time per agent, commands stuck waiting for approval, check commands per run, and report and reply length - from the local session transcripts. Use before and after any change to the factory, and as the input to /orchestra:retro.
+---
+
+# Metrics
+
+Read-only. Reads this project's Claude Code session transcripts under `~/.claude/projects/` and writes nothing.
+
+## Commands
+
+| Goal | Command |
+|---|---|
+| Summary table | `node "${CLAUDE_PLUGIN_ROOT}/scripts/metrics.mjs" --project .` |
+| Only runs since a date | add `--since 2026-12-01` |
+| Raw numbers for comparison | add `--json` |
+
+## Reading it
+
+- **median / p90 / total**: minutes of agent run time. Idle gaps between follow-up messages are excluded; approval waits are included.
+- **stuck**: minutes in single tool calls over 10 minutes. `approval wait` means the command was quick but sat waiting for a permission prompt nobody saw; `slow command` means it really ran that long.
+- **checks/run**: test, lint, typecheck and build commands per run. Many more than the number of gates means the full suite runs after every edit.
+- **report lines p90**: length of the agents' final reports. **Replies to you**: words in the main session's replies.
+
+## Steps
+
+1. Run the summary. For a change to the factory, run it with `--json` before and again after enough runs, and compare the same fields.
+2. Report the three largest costs in one line each, most minutes first. Each stuck command is a finding for `/orchestra:retro`.
+
+Numbers come from wall-clock timestamps on one machine; compare a project with itself, not with another project.

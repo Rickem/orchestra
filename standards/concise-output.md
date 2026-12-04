@@ -4,10 +4,22 @@ Applies to every report, review comment, task note, commit message and code comm
 
 ## Reports
 
-- Result first. No preamble, no recap of the request, no closing summary.
-- 15 lines at most, unless the reader asked for detail. Put long evidence in a file and link it.
-- Use a table or list for anything enumerable; one line per item.
-- State what was not done or not verified in one line. Do not bury it.
+Every report to the user, from an agent or the main session, has this shape. Leave out a marker line that has nothing in it; always keep `Not checked`.
+
+```
+🔴 Urgent: <what blocks progress now, and the one action that unblocks it>
+🟡 Needs you: <a decision, an approval, or a risk you should know>
+🟢 Done: <the result, with the path or ID that holds the evidence>
+Not checked: <what was not run or not verified, and why> | nothing
+```
+
+- **🔴 Urgent** blocks the next step now: a failing gate, an open Critical or High finding, a blocked task, an approval the work is waiting on.
+- **🟡 Needs you** does not block yet: a Medium finding, an open question, a choice between options, something unverified.
+- **🟢 Done** is finished with evidence. One line, however much was done.
+- The marker always comes with its word, never alone. One item per line, most urgent first. Several items of one kind: one line each, same marker.
+- About 80 words, 8 lines at most, unless the reader asked for detail. Evidence (commands, logs, criteria tables) goes in the task file or review log, linked by path.
+- No preamble, no recap of the request, no headings, no closing summary.
+- When an agent's report arrives in this shape, pass it on as it is; do not summarise it again.
 
 ## Findings and review comments
 
