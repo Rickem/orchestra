@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-12-11
+
+- Implementer (and the main-session path of `/orchestra:feature-implementation`): before editing, list every place the change must reach (callers found by a repository-wide search, tests, fixtures, config); a bug is fixed once in the shared code. Then the smallest change by a reuse order: leave out what no criterion needs, then the project's own code, the standard library, an installed dependency, the least new code. Never cuts validation, data-loss handling, security or accessibility.
+- Adapted from ponytail 5.3.3 (MIT), credited in `agents/implementer.md`; not an upstream, as in ADR-0004.
+- Metric it should move: `code lines/run` of the implementer (baseline in `docs/governance/METRICS_BASELINE.md`), with test lines, criteria met and review findings not getting worse.
+- Not tested: whether it moves the metric. Compare with `metrics --since <install date>` after a sprint.
+
 ## 0.3.1 — 2026-12-11
 
 - `/orchestra:metrics` measures diff size: median lines added and removed per agent run, code apart from tests, docs left out. Computed from the Edit, MultiEdit and Write inputs in the transcripts, since subagent transcripts keep no patch. A whole-file overwrite of a file the run had not written counts every line as added; the report states how many there were. Lines written through the shell are not counted.
