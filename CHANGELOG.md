@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 — 2026-12-11
+
+- Review evidence (`standards/severity.md`, `/orchestra:code-review`): every defect finding names a concrete case or is dropped; "unused" needs a repository-wide search; scale is judged against the load the project expects, stated in the review.
+- Three smells in `standards/code-smells.md`: reinvented helper, hand-rolled standard library, dependency for a few lines. They let review catch what the implementer's reuse order (0.3.2) should prevent.
+- `shortcut: <limit>, <when to upgrade>` comments (`standards/concise-output.md`): the implementer marks a simpler choice with a known limit; review treats it as a decision unless the expected load crosses it; `/orchestra:project-handover` collects them into known issues and flags those without a trigger.
+- Adapted from ponytail 5.3.3 (MIT), credited in each file.
+- Metrics it should move: fewer review findings dropped as unfounded or reopened, the same code-lines/run trend as 0.3.2. `metrics.mjs` does not count findings yet; compare `docs/quality/REVIEW_LOG.md` by hand.
+- Not tested: a live review or handover on 0.3.3. The handover grep was run on test repositories only.
+
 ## 0.3.2 — 2026-12-11
 
 - Implementer (and the main-session path of `/orchestra:feature-implementation`): before editing, list every place the change must reach (callers found by a repository-wide search, tests, fixtures, config); a bug is fixed once in the shared code. Then the smallest change by a reuse order: leave out what no criterion needs, then the project's own code, the standard library, an installed dependency, the least new code. Never cuts validation, data-loss handling, security or accessibility.

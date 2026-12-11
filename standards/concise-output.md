@@ -33,6 +33,7 @@ No praise, no restating the code, no "consider maybe".
 
 - Write a comment only for a non-obvious *why* (constraint, trade-off, workaround with a link).
 - Never narrate what the code does or record change history in comments.
+- A deliberate shortcut with a known limit gets one comment in the language's syntax: `shortcut: <the limit>, <when to upgrade>`, for example `// shortcut: in-memory, fine for one process; move to Redis when a second instance runs`. Reviews treat it as a decision (`severity.md`); `/orchestra:project-handover` collects these comments into its known issues. The form adapts ponytail 5.3.3 (MIT, github.com/DietrichGebert/ponytail).
 
 ## Commit messages
 

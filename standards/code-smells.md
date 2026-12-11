@@ -16,5 +16,8 @@ Design checks the code reviewer applies to every diff, even when the project doc
 | Message chain | `a.b().c().d()` navigation the caller should not know | Hide the walk behind one function |
 | Middle man | A module that only passes calls through | Call the real target directly |
 | Refused bequest | A subtype that ignores most of what it inherits | Use composition instead |
+| Reinvented helper | New code doing what a helper, component or pattern in the repository already does | Use the existing one; name its path |
+| Hand-rolled standard library | New code for what the language's standard library or the platform already provides | Use the built-in |
+| Dependency for a few lines | A new package where a few lines, the platform or an installed dependency would do | Drop it; write the lines or use what is installed |
 
-From Fowler, *Refactoring*, chapter 3, as adapted in Matt Pocock's `code-review` skill (MIT, github.com/mattpocock/skills).
+From Fowler, *Refactoring*, chapter 3, as adapted in Matt Pocock's `code-review` skill (MIT, github.com/mattpocock/skills). The last three rows adapt ponytail 5.3.3 (MIT, github.com/DietrichGebert/ponytail).
