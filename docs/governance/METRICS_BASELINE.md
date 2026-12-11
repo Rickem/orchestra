@@ -13,6 +13,8 @@ Measured 2026-12-03 with `scripts/metrics.mjs` on three projects built with orch
 | Verifier check commands per run | 10 | — | 10 |
 | Agent report lines, p90 (implementer / verifier) | 40 / 30 | 31 / — | — / 13 |
 | Main-session replies, median / p90 words | 220 / 370 | 247 / 518 | 118 / 331 |
+| Lines added / removed per implementer run, median, code · tests (measured 2026-12-11, 0.3.1) | +503/-15 · +480/-7 | +142/-0 · +209/-0 | — |
+| of those, whole-file overwrites counted as all-new (all runs) | 38 | 23 | — |
 
 ## Findings
 

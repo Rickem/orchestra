@@ -12,6 +12,42 @@ const CHECK_RE = /\b(test|tests|test:\w+|lint|typecheck|tsc|build|vitest|jest|py
 // Commands that finish in seconds. When one of them "takes" ten minutes, it was waiting for an approval.
 const QUICK_RE = /^(rm|cat|grep|sed|echo|ls|cp|mv|mkdir|touch|head|tail|find|wc|git (status|diff|log|add|show))\b/;
 
+const DOC_RE = /\.(md|mdx|txt|rst)$/i;
+const TEST_RE = /(^|[\\/])(tests?|__tests__|specs?)[\\/]|[._-](test|spec)\.[a-z0-9]+$|(^|[\\/])test_[^\\/]*$/i;
+
+const splitLines = (s) => (typeof s === 'string' && s ? s.replace(/\r?\n$/, '').split(/\r?\n/) : []);
+
+// Lines in `after` not in `before`, and the reverse. Counts lines, ignores order: close to a real diff for small edits.
+function lineDiff(before, after) {
+  const left = new Map();
+  for (const l of splitLines(before)) left.set(l, (left.get(l) ?? 0) + 1);
+  let added = 0;
+  for (const l of splitLines(after)) { const n = left.get(l); if (n) left.set(l, n - 1); else added++; }
+  return { added, removed: [...left.values()].reduce((a, n) => a + n, 0) };
+}
+
+// Lines one successful Edit, MultiEdit or Write added and removed, from its input: subagent transcripts
+// keep no patch. A Write over a file this run did not write before has no known old content; every line
+// counts as added and the overwrite is counted. Docs (task files, logs) are left out; tests apart from code.
+function countLines(name, input, resultText, lines, written) {
+  const file = String(input?.file_path ?? '').replace(/\\/g, '/');
+  if (!file || DOC_RE.test(file) || !/successfully|Applied \d+ edit/.test(resultText)) return;
+  const edits = name === 'MultiEdit' ? input.edits ?? [] : name === 'Edit' ? [input] : [];
+  let d = { added: 0, removed: 0 };
+  for (const e of edits) { const x = lineDiff(e?.old_string, e?.new_string); d.added += x.added; d.removed += x.removed; }
+  if (name === 'Write') {
+    if (written.has(file)) d = lineDiff(written.get(file), input.content);
+    else {
+      d.added = splitLines(input.content).length;
+      if (/updated successfully/.test(resultText)) lines.overwrites++;
+    }
+    written.set(file, input.content);
+  }
+  const kind = TEST_RE.test(file) ? 'test' : 'code';
+  lines[`${kind}Added`] += d.added;
+  lines[`${kind}Removed`] += d.removed;
+}
+
 const median = (v) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor((v.length - 1) / 2)] : 0);
 const p90 = (v) => (v.length ? [...v].sort((a, b) => a - b)[Math.max(0, Math.ceil(v.length * 0.9) - 1)] : 0);
 const nonEmptyLines = (s) => s.split(/\r?\n/).filter((l) => l.trim()).length;
@@ -57,10 +93,13 @@ function waitBeforeRun(seconds, resultText) {
 export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } = {}) {
   const pending = new Map();
   const times = [];
-  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '' };
+  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '',
+    lines: { codeAdded: 0, codeRemoved: 0, testAdded: 0, testRemoved: 0, overwrites: 0 } };
+  const written = new Map();
   let lastText = '';
   let prev = null;
   for (const e of entries) {
+    // No timestamp: not a turn, e.g. the `api-request-blob` copy of each request, which repeats its tool calls.
     if (!e.timestamp) continue;
     const t = Date.parse(e.timestamp);
     times.push(t);
@@ -76,17 +115,18 @@ export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } =
         if (b.name === 'SubagentHandback') run.report = String(b.input?.message ?? '');
         const cmd = typeof b.input?.command === 'string' ? b.input.command : '';
         if (cmd && (CHECK_RE.test(cmd) || checkCommands.some((c) => cmd.includes(c)))) run.checks++;
-        pending.set(b.id, { t, name: b.name, cmd });
+        pending.set(b.id, { t, name: b.name, cmd, input: b.input });
       }
       if (b.type === 'tool_result' && pending.has(b.tool_use_id)) {
         const call = pending.get(b.tool_use_id);
         pending.delete(b.tool_use_id);
+        const result = typeof b.content === 'string' ? b.content
+          : Array.isArray(b.content) ? b.content.map((x) => x?.text ?? '').join('\n') : '';
+        if (/^(Edit|MultiEdit|Write)$/.test(call.name)) countLines(call.name, call.input, result, run.lines, written);
         const seconds = (t - call.t) / 1000;
         run.toolSeconds += seconds;
         if (seconds >= stallSeconds) {
           const lead = leadingCommand(call.cmd);
-          const result = typeof b.content === 'string' ? b.content
-            : Array.isArray(b.content) ? b.content.map((x) => x?.text ?? '').join('\n') : '';
           const wait = waitBeforeRun(seconds, result);
           const cause = (wait !== null ? wait >= stallSeconds : call.cmd && allQuick(call.cmd)) ? 'approval wait' : 'slow command';
           const shown = findSecrets(call.cmd).length ? '<contains a secret; not shown>' : (lead || call.name).replace(/\s+/g, ' ').slice(0, 70);
@@ -152,6 +192,8 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
       checksPerRun: median(runs.map((r) => r.checks)), toolsPerRun: median(runs.map((r) => r.tools)),
       modelShare: median(runs.map((r) => 1 - Math.min(1, r.toolSeconds / r.seconds))),
       reportLinesP90: p90(reportLines), reportLinesMax: Math.max(...reportLines),
+      linesPerRun: Object.fromEntries(Object.keys(runs[0].lines).map((k) => [k, median(runs.map((r) => r.lines[k]))])),
+      overwrites: runs.reduce((a, r) => a + r.lines.overwrites, 0),
     };
   }).sort((a, b) => b.totalMinutes - a.totalMinutes);
   const stalls = [...byAgent.entries()].flatMap(([agent, runs]) => runs.flatMap((r) => r.stalls.map((s) => ({ agent, ...s }))))
@@ -169,9 +211,13 @@ const m = (x) => `${Math.round(x)}m`;
 export function format(r) {
   if (!r.transcriptDirs) return 'No session transcripts found for this project.';
   const lines = [`Agent runs${r.since ? ` since ${r.since}` : ''} (minutes; approval waits count)`,
-    'agent | runs | median | p90 | total | stuck | checks/run | tools/run | report lines p90'];
-  for (const a of r.agents)
-    lines.push(`${a.agent} | ${a.runs} | ${m(a.medianMinutes)} | ${m(a.p90Minutes)} | ${m(a.totalMinutes)} | ${m(a.stuckMinutes)} (${a.stuckCount}) | ${a.checksPerRun} | ${a.toolsPerRun} | ${a.reportLinesP90}`);
+    'agent | runs | median | p90 | total | stuck | checks/run | tools/run | report lines p90 | code lines/run | test lines/run'];
+  for (const a of r.agents) {
+    const l = a.linesPerRun;
+    lines.push(`${a.agent} | ${a.runs} | ${m(a.medianMinutes)} | ${m(a.p90Minutes)} | ${m(a.totalMinutes)} | ${m(a.stuckMinutes)} (${a.stuckCount}) | ${a.checksPerRun} | ${a.toolsPerRun} | ${a.reportLinesP90} | +${l.codeAdded}/-${l.codeRemoved} | +${l.testAdded}/-${l.testRemoved}`);
+  }
+  const overwrites = r.agents.reduce((a, x) => a + x.overwrites, 0);
+  if (r.agents.length) lines.push(`Lines: median added/removed per run, docs left out.${overwrites ? ` ${overwrites} whole-file overwrite${overwrites > 1 ? 's' : ''} of a file the run had not written count every line as added.` : ''}`);
   lines.push(`Replies to you: ${r.replies.count}, median ${r.replies.medianWords} words, p90 ${r.replies.p90Words}, max ${r.replies.maxWords}`);
   if (r.stalls.top.length) {
     lines.push(`Stuck commands (${m(r.stalls.approvalWaitMinutes)} waiting for approval):`);

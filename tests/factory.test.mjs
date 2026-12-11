@@ -305,6 +305,8 @@ test('metrics measures run time, approval waits, checks, idle gaps and report le
     // Idle for a day, then a follow-up of one minute.
     { type: 'user', timestamp: at(60 * 24), message: { content: 'follow-up' } }, use(60 * 24 + 1, 'd', 'Read', { file_path: 'x' }), res(60 * 24 + 1, 'd'),
   ];
+  // Claude Code also logs each request as an untimed `api-request-blob` that repeats its tool calls; a call counts once.
+  run.splice(1, 0, { type: 'api-request-blob', message: { content: [{ type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'npm test' } }] } });
   fs.writeFileSync(path.join(sess, 'subagents/agent-1.jsonl'), run.map((e) => JSON.stringify(e)).join('\n'));
   fs.writeFileSync(path.join(sess, 'subagents/agent-1.meta.json'), JSON.stringify({ agentType: 'orchestra:implementer' }));
   const main = [
@@ -321,10 +323,42 @@ test('metrics measures run time, approval waits, checks, idle gaps and report le
   assert.equal(Math.round(a.stuckMinutes), 40);
   assert.equal(r.stalls.top[0].cause, 'approval wait');
   assert.equal(a.checksPerRun, 1);
+  assert.equal(a.toolsPerRun, 4);
   assert.equal(a.reportLinesMax, 2);
   assert.equal(r.replies.medianWords, 3);
   assert.match(format(r), /orchestra:implementer \| 1 \| 44m/);
   assert.equal(format(measure(tmp(), { home })), 'No session transcripts found for this project.');
+});
+
+test('metrics counts lines each run added and removed, code apart from tests, docs left out', () => {
+  const home = tmp();
+  const proj = tmp();
+  const key = path.resolve(proj).replace(/[^A-Za-z0-9]/g, '-');
+  const sub = path.join(home, 'projects', key, 's1', 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  const at = (min) => new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString();
+  // Subagent transcripts keep only the tool inputs and a result text, so the diff comes from those.
+  const use = (min, id, name, input) => ({ type: 'assistant', timestamp: at(min), message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const res = (min, id, text) => ({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] } });
+  const run = [
+    use(0, 'a', 'Edit', { file_path: 'C:\\p\\src\\slug.js', old_string: 'keep\nold', new_string: 'keep\nnew\nmore' }),
+    res(1, 'a', 'The file C:\\p\\src\\slug.js has been updated successfully.'),
+    use(2, 'b', 'Write', { file_path: '/p/test/slug.test.js', content: 'a\nb\nc\n' }), res(3, 'b', 'File created successfully at: /p/test/slug.test.js'),
+    // Rewritten by the same run: diffed against what it wrote before.
+    use(4, 'c', 'Write', { file_path: '/p/test/slug.test.js', content: 'a\nb\nd\n' }), res(5, 'c', 'The file /p/test/slug.test.js has been updated successfully.'),
+    // Overwrite of a file this run never wrote: every line counts as added, and the overwrite is reported.
+    use(6, 'd', 'Write', { file_path: '/p/src/cli.js', content: 'x\ny' }), res(7, 'd', 'The file /p/src/cli.js has been updated successfully.'),
+    use(8, 'e', 'Write', { file_path: '/p/docs/development/tasks/T-001.md', content: 'status: done\nlog' }), res(9, 'e', 'File created successfully at: /p/docs/development/tasks/T-001.md'),
+    use(10, 'f', 'Edit', { file_path: '/p/src/slug.js', old_string: 'gone', new_string: 'never' }), res(11, 'f', '<tool_use_error>String to replace not found in file.</tool_use_error>'),
+    use(12, 'g', 'MultiEdit', { file_path: '/p/src/a_test.go', edits: [{ old_string: 'p', new_string: 'q' }, { old_string: '', new_string: 'r' }] }), res(13, 'g', 'Applied 2 edits to /p/src/a_test.go'),
+  ];
+  fs.writeFileSync(path.join(sub, 'agent-1.jsonl'), run.map((e) => JSON.stringify(e)).join('\n'));
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify({ agentType: 'orchestra:implementer' }));
+
+  const r = measure(proj, { home });
+  assert.deepEqual(r.agents[0].linesPerRun, { codeAdded: 4, codeRemoved: 1, testAdded: 6, testRemoved: 2, overwrites: 1 });
+  assert.match(format(r), /\| \+4\/-1 \| \+6\/-2$/m);
+  assert.match(format(r), /1 whole-file overwrite/);
 });
 
 test('the factory repository passes its own validation', () => {

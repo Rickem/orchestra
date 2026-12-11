@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-11
+
+- `/orchestra:metrics` measures diff size: median lines added and removed per agent run, code apart from tests, docs left out. Computed from the Edit, MultiEdit and Write inputs in the transcripts, since subagent transcripts keep no patch. A whole-file overwrite of a file the run had not written counts every line as added; the report states how many there were. Lines written through the shell are not counted.
+- Purpose: the before-figure for the lean-change proposals from the ponytail review. Baseline row added to `docs/governance/METRICS_BASELINE.md`.
+
 ## 0.3.0 — 2026-12-03
 
 Measured before changing: see `docs/governance/METRICS_BASELINE.md` and ADR-0004.
