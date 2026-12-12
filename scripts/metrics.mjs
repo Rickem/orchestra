@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Measures where orchestra runs spend their time, from one project's Claude Code session transcripts.
-// Read-only. Run time excludes idle gaps between follow-ups, but includes commands waiting for approval.
+// Read-only. Agent run time excludes idle gaps between follow-ups, but includes commands waiting for approval.
+// Main-session time is split into Claude working, the work waiting on you, and commands stuck on a prompt.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -93,7 +94,7 @@ function waitBeforeRun(seconds, resultText) {
 export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } = {}) {
   const pending = new Map();
   const times = [];
-  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '',
+  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '', questions: 0, questionSeconds: 0,
     lines: { codeAdded: 0, codeRemoved: 0, testAdded: 0, testRemoved: 0, overwrites: 0 } };
   const written = new Map();
   let lastText = '';
@@ -125,6 +126,8 @@ export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } =
         if (/^(Edit|MultiEdit|Write)$/.test(call.name)) countLines(call.name, call.input, result, run.lines, written);
         const seconds = (t - call.t) / 1000;
         run.toolSeconds += seconds;
+        // A question waits on the user by design: counted as a question, not as a stuck command.
+        if (call.name === 'AskUserQuestion') { run.questions++; run.questionSeconds += seconds; continue; }
         if (seconds >= stallSeconds) {
           const lead = leadingCommand(call.cmd);
           const wait = waitBeforeRun(seconds, result);
@@ -138,6 +141,34 @@ export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } =
   run.start = times.length ? new Date(Math.min(...times)).toISOString() : null;
   if (!run.report) run.report = lastText;
   return run;
+}
+
+// Main-session time: a gap of up to 5 minutes is Claude working; a gap of up to an hour that ends at your
+// message or at your answer to a question is the work waiting on you; longer gaps are you away and not counted.
+// Commands stuck on a permission prompt are reported as stalls, apart from both.
+const BUSY_GAP = 5 * 60e3;
+const AWAY_GAP = 60 * 60e3;
+function analyseMain(entries, opts) {
+  const run = analyseRun(entries, opts);
+  const questionIds = new Set();
+  let busy = 0, waiting = 0, messages = 0, prev = null;
+  // Resumed and compacted sessions write entries out of time order.
+  const timed = entries.filter((e) => e.timestamp).sort((x, y) => Date.parse(x.timestamp) - Date.parse(y.timestamp));
+  for (const e of timed) {
+    const t = Date.parse(e.timestamp);
+    const content = Array.isArray(e.message?.content) ? e.message.content : [];
+    for (const b of content) if (b.type === 'tool_use' && b.name === 'AskUserQuestion') questionIds.add(b.id);
+    const human = isHumanMessage(e);
+    if (human) messages++;
+    if (prev !== null) {
+      const gap = t - prev;
+      const answered = human || content.some((b) => b.type === 'tool_result' && questionIds.has(b.tool_use_id));
+      if (gap <= BUSY_GAP) busy += gap;
+      else if (gap <= AWAY_GAP && answered) waiting += gap;
+    }
+    prev = t;
+  }
+  return { busy, waiting, messages, questions: run.questions, questionSeconds: run.questionSeconds, stalls: run.stalls };
 }
 
 // Your messages are plain text; tool results, notifications and command wrappers are not.
@@ -154,18 +185,29 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
   const opts = { stallSeconds: stallMinutes * 60, checkCommands };
   const byAgent = new Map();
   const replies = [];
+  const main = { busyMinutes: 0, waitingMinutes: 0, questions: 0, questionMinutes: 0, messages: 0 };
+  const mainStalls = [];
   const dirs = transcriptDirs(projectDir, home);
   for (const dir of dirs) {
     for (const name of fs.readdirSync(dir)) {
       const full = path.join(dir, name);
       if (name.endsWith('.jsonl')) {
         let last = null;
+        const kept = [];
         for (const e of readJsonl(full)) {
           if (since && e.timestamp && e.timestamp < since) continue;
+          kept.push(e);
           if (e.type === 'assistant' && Array.isArray(e.message?.content))
             for (const b of e.message.content) if (b.type === 'text' && b.text?.trim()) last = b.text;
           if (isHumanMessage(e) && last) { replies.push(words(last)); last = null; }
         }
+        const s = analyseMain(kept, opts);
+        main.busyMinutes += s.busy / 60e3;
+        main.waitingMinutes += s.waiting / 60e3;
+        main.questions += s.questions;
+        main.questionMinutes += s.questionSeconds / 60;
+        main.messages += s.messages;
+        mainStalls.push(...s.stalls.map((x) => ({ agent: 'main session', ...x })));
       }
       const sub = path.join(full, 'subagents');
       if (!fs.existsSync(sub) || !fs.statSync(sub).isDirectory()) continue;
@@ -197,10 +239,11 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
     };
   }).sort((a, b) => b.totalMinutes - a.totalMinutes);
   const stalls = [...byAgent.entries()].flatMap(([agent, runs]) => runs.flatMap((r) => r.stalls.map((s) => ({ agent, ...s }))))
-    .sort((a, b) => b.seconds - a.seconds);
+    .concat(mainStalls).sort((a, b) => b.seconds - a.seconds);
+  for (const k of ['busyMinutes', 'waitingMinutes', 'questionMinutes']) main[k] = Math.round(main[k]);
   return {
     transcriptDirs: dirs.length, since,
-    agents,
+    agents, main,
     replies: { count: replies.length, medianWords: median(replies), p90Words: p90(replies), maxWords: replies.length ? Math.max(...replies) : 0 },
     stalls: { approvalWaitMinutes: stalls.filter((s) => s.cause === 'approval wait').reduce((a, s) => a + s.seconds / 60, 0), top: stalls.slice(0, 5) },
   };
@@ -218,6 +261,8 @@ export function format(r) {
   }
   const overwrites = r.agents.reduce((a, x) => a + x.overwrites, 0);
   if (r.agents.length) lines.push(`Lines: median added/removed per run, docs left out.${overwrites ? ` ${overwrites} whole-file overwrite${overwrites > 1 ? 's' : ''} of a file the run had not written count every line as added.` : ''}`);
+  const q = r.main;
+  lines.push(`Main session: busy ${m(q.busyMinutes)}, waiting on you ${m(q.waitingMinutes)} (${q.questions} question${q.questions === 1 ? '' : 's'} open ${m(q.questionMinutes)}; ${q.messages} message${q.messages === 1 ? '' : 's'} from you)`);
   lines.push(`Replies to you: ${r.replies.count}, median ${r.replies.medianWords} words, p90 ${r.replies.p90Words}, max ${r.replies.maxWords}`);
   if (r.stalls.top.length) {
     lines.push(`Stuck commands (${m(r.stalls.approvalWaitMinutes)} waiting for approval):`);

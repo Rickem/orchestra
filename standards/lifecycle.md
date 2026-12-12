@@ -22,7 +22,7 @@ A task touches UI when its `files` include screens, components, styles or theme 
 | 2 | Product requirements | Accepted discovery | `/orchestra:requirements` | `PRD.md`, `REQUIREMENTS.md` | Every requirement has acceptance criteria | User approves requirements |
 | 3 | Architecture | Approved requirements | `/orchestra:architecture`; for a product with a UI, `/orchestra:ui-design direct` | `SYSTEM_ARCHITECTURE.md`, ADRs, `DESIGN.md`, `SCREENS.md` | Risks and trade-offs recorded | User approves ADRs and the design direction |
 | 4 | Backlog and milestones | Approved architecture | `/orchestra:sprint-planning` | `ROADMAP.md`, task files | Tasks small, owned, non-overlapping | User approves sprint |
-| 5 | Implementation plan | A task in `not-started` | Plan step of `/orchestra:feature-implementation` | Plan in the task file | Scope and tests agreed | Standard/full: user confirms plan |
+| 5 | Implementation plan | A task in `not-started` | Plan step of `/orchestra:feature-implementation` | Plan in the task file | Scope and tests agreed | Only for an open decision or a departure from approved documents |
 | 6 | Development | Agreed plan | `/orchestra:feature-implementation` | Code, tests | Task is `implemented-unverified` | — |
 | 7 | Automated verification | Code complete | `/orchestra:testing` | Verification log entry | Required gates ran and passed | — |
 | 8 | Independent review | Verification passed | `/orchestra:code-review`, `/orchestra:security-review`, `/orchestra:ui-design review` | `REVIEW_LOG.md` entries | No open Critical or High | User accepts any waived finding |

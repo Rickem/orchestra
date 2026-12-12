@@ -386,6 +386,37 @@ test('metrics counts lines each run added and removed, code apart from tests, do
   assert.match(format(r), /1 whole-file overwrite/);
 });
 
+test('metrics splits main-session time into busy, waiting on you and stuck', () => {
+  const home = tmp();
+  const proj = tmp();
+  const key = path.resolve(proj).replace(/[^A-Za-z0-9]/g, '-');
+  fs.mkdirSync(path.join(home, 'projects', key), { recursive: true });
+  const at = (min) => new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString();
+  const say = (min, text) => ({ type: 'assistant', timestamp: at(min), message: { content: [{ type: 'text', text }] } });
+  const you = (min, text) => ({ type: 'user', timestamp: at(min), message: { content: text } });
+  const use = (min, id, name, input) => ({ type: 'assistant', timestamp: at(min), message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const res = (min, id) => ({ type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
+  const main = [
+    you(0, 'build it'), say(1, 'planning'),
+    // A question open for 20 minutes: waiting on you, not a stuck command.
+    use(3, 'q', 'AskUserQuestion', { questions: [] }), res(23, 'q'),
+    // A quick chain that sat 10 hours on a permission prompt.
+    use(24, 'b', 'Bash', { command: 'rm -rf dist && cat x' }), res(624, 'b'),
+    say(625, 'done'),
+    you(645, 'next'),
+    // Away for a day: neither busy nor waiting.
+    you(645 + 60 * 24, 'again'), say(646 + 60 * 24, 'ok'),
+  ];
+  fs.writeFileSync(path.join(home, 'projects', key, 's1.jsonl'), main.map((e) => JSON.stringify(e)).join('\n'));
+
+  const r = measure(proj, { home });
+  assert.deepEqual(r.main, { busyMinutes: 6, waitingMinutes: 40, questions: 1, questionMinutes: 20, messages: 3 });
+  assert.equal(r.stalls.top.length, 1);
+  assert.deepEqual([r.stalls.top[0].agent, r.stalls.top[0].cause, Math.round(r.stalls.top[0].seconds / 60)], ['main session', 'approval wait', 600]);
+  assert.match(format(r), /^Main session: busy 6m, waiting on you 40m \(1 question open 20m; 3 messages from you\)$/m);
+  assert.equal(measure(proj, { home, since: at(700) }).main.messages, 1);
+});
+
 test('the factory repository passes its own validation', () => {
   const failed = validate().filter((r) => !r.ok);
   assert.deepEqual(failed, []);

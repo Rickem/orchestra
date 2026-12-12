@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 — 2026-12-12
+
+Measured first: across five projects the main session was busy 10–40 hours and stood waiting about as long again, on the user, on prompts and on review loops. Agent run time was small. Figures in `docs/governance/METRICS_BASELINE.md`.
+
+- `/orchestra:metrics` measures the main session: time working, time waiting on you, questions and the minutes they stayed open, and main-session commands stuck on a prompt.
+- Shell rule for the main session (`CLAUDE.md` block): change files with Edit/Write, one command per call. Main-session chains waited on prompts for up to 36 hours.
+- Review fix round (`/orchestra:code-review`, `standards/severity.md`): fix Critical, High and Medium in one round; Low only if the user asks; then one re-review of the fix diff only, by the reviewers whose findings were fixed. A new Critical or High is the only reason for another round. Security review runs alongside both axes when the task needs one. One task had four review rounds and six full gate runs after a first review with no High.
+- Plan approval only for an open decision or a departure from approved documents; a step's decisions go in one ask before it starts (`feature-implementation`, `lifecycle.md`, `concise-output.md`).
+- A sprint's parallel group runs in parallel by default: one implementer per task, each in its own worktree, at most four (`feature-implementation`, `sprint-planning`, `parallel-work.md`).
+- Migration: refresh the `CLAUDE.md` block with `init --claude-md --force CLAUDE.md` (replaces the block only).
+- Fewer Low findings get fixed and fewer plans are shown for approval: chosen by the user to cut waiting.
+- Not tested: a live lifecycle run on 0.4.0. Compare `metrics --since <install date>` after a sprint: main-session waiting, questions, review rounds per task in the verification logs.
+
 ## 0.3.4 — 2026-12-11
 
 - Fix: the doctor checked a chained gate command (`a && b`) as one command, so a rule for its first part marked the whole chain approved, and its fix suggested one rule for the whole chain, which Claude Code never matches. It now checks each part and suggests one `Bash(<part> *)` rule per unapproved part. `/orchestra:init` offers rules the same way.

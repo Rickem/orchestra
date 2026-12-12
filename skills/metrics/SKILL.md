@@ -1,6 +1,6 @@
 ---
 name: metrics
-description: Use to measure how orchestra runs spend their time on this project - run time per agent, commands stuck waiting for approval, check commands per run, and report and reply length - from the local session transcripts. Use before and after any change to the factory, and as the input to /orchestra:retro.
+description: Use to measure how orchestra runs spend their time on this project - run time per agent, main-session time working versus waiting on the user, commands stuck waiting for approval, check commands per run, and report and reply length - from the local session transcripts. Use before and after any change to the factory, and as the input to /orchestra:retro.
 ---
 
 # Metrics
@@ -19,6 +19,7 @@ Read-only. Reads this project's Claude Code session transcripts under `~/.claude
 
 - **median / p90 / total**: minutes of agent run time. Idle gaps between follow-up messages are excluded; approval waits are included.
 - **stuck**: minutes in single tool calls over 10 minutes. `approval wait` means the command was quick but sat waiting for a permission prompt nobody saw; `slow command` means it really ran that long.
+- **Main session**: `busy` is time Claude worked (gaps of 5 minutes or less); `waiting on you` is gaps of up to an hour that end at your message or your answer to a question; longer gaps are you away and not counted. Questions are counted apart, with the minutes they stayed open. Main-session commands stuck on a prompt appear under stuck commands.
 - **checks/run**: test, lint, typecheck and build commands per run. Many more than the number of gates means the full suite runs after every edit.
 - **report lines p90**: length of the agents' final reports. **Replies to you**: words in the main session's replies.
 - **code lines/run, test lines/run**: median lines added/removed per run through Edit, MultiEdit and Write; docs are left out. A whole-file overwrite of a file the run had not written counts every line as added (the count is shown below the table). Lines written through the shell are not counted.

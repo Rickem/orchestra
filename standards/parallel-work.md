@@ -1,6 +1,6 @@
 # Parallel work and Git safety
 
-Run tasks in parallel only when they are independent: no shared files, no dependency between them, shared interfaces agreed first.
+Run independent tasks in parallel by default; a sprint's parallel group starts together. Tasks are independent only with no shared files, no dependency between them, shared interfaces agreed first.
 
 ## Rules
 

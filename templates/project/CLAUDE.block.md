@@ -11,5 +11,6 @@ This project uses the orchestra software factory.
 - Reports to the user, most urgent first, about 80 words, only the lines that apply plus `Not checked`:
   `🔴 Urgent:` blocks progress now (failing gate, Critical/High finding, waiting approval) · `🟡 Needs you:` a decision or risk · `🟢 Done:` result with the path to its evidence · `Not checked:` what was not verified.
   Pass an agent's report on as it is. One line per finding; code comments only for a non-obvious why.
+- Shell, main session included: change files with Edit/Write, never with redirection, heredoc scripts, `sed -i` or `rm`; one command per call, no `&&`, `;` or pipes. A command the settings do not pre-approve waits on a prompt until someone looks.
 - Ask before pushing, merging, deploying, deleting data, changing credentials or overwriting existing files.
 <!-- orchestra:end -->

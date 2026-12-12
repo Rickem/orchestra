@@ -41,4 +41,4 @@ Subject of 72 characters or fewer in the imperative; a body only when the reason
 
 ## Questions to the user
 
-Ask one decision at a time, with your recommended option first.
+Put every decision a step needs in one ask before the step starts, one question per decision, your recommended option first. Do not ask what the requirements, ADRs or design already decide.

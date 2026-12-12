@@ -9,15 +9,15 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/principles.md`, `${CLAUDE_PLUGIN_ROOT}/sta
 
 ## Inputs
 
-- A task ID or task file path. If no task file exists, create one with `/orchestra:sprint-planning` (a single `light` task is fine for a small change).
+- A task ID or task file path, or a parallel group from the sprint file. If no task file exists, create one with `/orchestra:sprint-planning` (a single `light` task is fine for a small change).
 - `.orchestra/project.json` for gate commands.
 
 ## Steps
 
 1. **Confirm.** Read the task. Stop if acceptance criteria are missing or ambiguous, if a `depends_on` task is not at least `verified`, or if another in-progress task owns the same files.
 2. **Inspect.** Read the code the task touches and the nearest existing example of the same kind of change.
-3. **Plan.** Write a short plan under `## Plan` in the task file: steps, tests to add, risks. For `standard` and `full` tiers use `superpowers:writing-plans` if available, but keep the plan in the task file rather than a separate plans folder, and skip that skill's commit steps. Get the user's confirmation before coding.
-4. **Isolate.** If other tasks are running, work in a separate worktree (`superpowers:using-git-worktrees`). Keep the worktree in a git-ignored folder or outside the repository, edit the task file there together with the code, and do not keep files the task does not own (a lockfile from an install, for example). Merging the branch back needs the user's approval.
+3. **Plan.** Write a short plan under `## Plan` in the task file: steps, tests to add, risks. For `standard` and `full` tiers use `superpowers:writing-plans` if available, but keep the plan in the task file rather than a separate plans folder, and skip that skill's commit steps. Ask the user only if the plan holds an open decision (a choice the requirements, ADRs and design leave open) or departs from them: all of the task's open decisions in one ask, before coding. Otherwise record the plan and go on.
+4. **Isolate.** A parallel group runs by default: once its tasks are ready, dispatch one `orchestra:implementer` per task in one message, each with `isolation: worktree`, at most four; then review each task as it reports. If other tasks are running, work in a separate worktree (`superpowers:using-git-worktrees`). Keep the worktree in a git-ignored folder or outside the repository, edit the task file there together with the code, and do not keep files the task does not own (a lockfile from an install, for example). Merging the branch back needs the user's approval.
 5. **Implement.** Either dispatch the `orchestra:implementer` agent with the task path and the plugin root `${CLAUDE_PLUGIN_ROOT}`, or do it in the main session following that agent's rules: test-first (`superpowers:test-driven-development` if installed, otherwise `ecc:tdd-workflow`), only the files the task owns, no new dependency the task does not name, every caller the change must reach and the smallest change by its reuse order (agent steps 1 and 5).
    - UI work follows the build steps of `/orchestra:ui-design`, `docs/design/DESIGN.md` and `stack.ui`. If the implementer reports screens as `not captured`, do the capture round here before reporting.
    - Schema work uses reversible migrations; a destructive migration needs the user's approval first.
