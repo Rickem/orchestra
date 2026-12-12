@@ -16,7 +16,7 @@ claude plugin validate .
 | When | Do |
 |---|---|
 | Changing an agent or skill | Keep one purpose per file. Update `standards/upstream-routing.md` if an owner changes. Keep skills under 120 lines. Bump the version in `plugin.json`, `marketplace.json`, `manifest.json` and `package.json` together. |
-| Monthly, or after a Claude Code update | Run the doctor. Reread `hooks/hooks.json` against the current hook documentation. Update `claudeCode.testedVersion`. |
+| Monthly, or after a Claude Code update | Run the doctor with `--upstream`; a `warn` is a major upstream release to assess with `docs/integrations/UPDATE_GUIDE.md`. Reread `hooks/hooks.json` against the current hook documentation. Update `claudeCode.testedVersion`. |
 | Quarterly | Review each upstream per `docs/integrations/UPDATE_GUIDE.md`. Remove components nobody used. Review permissions: agents list tools explicitly and none has more than it needs. |
 | After each project | Collect feedback and candidate lessons (`LESSONS.md`). Turn real friction into an issue or a change here. |
 

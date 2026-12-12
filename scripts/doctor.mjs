@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Reports prerequisites, installed upstreams versus the integration manifest, and project
 // configuration issues. Checks presence and version files only; it runs no upstream skill.
+// --upstream also reads each upstream's release tags with `git ls-remote` (network, read-only).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,7 +60,42 @@ export function unapprovedGates(dir, config, home = claudeHome()) {
     .filter((g) => g.parts.length);
 }
 
-export function diagnose({ project, skipCommands = false } = {}) {
+// The highest plain release tag (v1.2.3 or 1.2.3.4; pre-releases and other tags ignored) and how far it is
+// from the pinned version. Below 1.0 a minor step may break things, so it counts as major.
+export function compareRelease(pinned, tags) {
+  const parse = (v) => v.replace(/^v/, '').split('.').map(Number);
+  const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? 0) - (b[i] ?? 0); if (d) return d; } return 0; };
+  const releases = tags.filter((t) => /^v?\d+(\.\d+)+$/.test(t)).map(parse).sort(cmp);
+  if (!releases.length) return null;
+  const latest = releases.at(-1);
+  const pin = parse(pinned);
+  const change = cmp(latest, pin) <= 0 ? 'none'
+    : latest[0] !== pin[0] || (pin[0] === 0 && latest[1] !== pin[1]) ? 'major'
+    : latest[1] !== pin[1] ? 'minor' : 'patch';
+  return { latest: latest.join('.'), change };
+}
+
+function lsRemoteTags(repository) {
+  const out = sh(`git ls-remote --tags --refs "${repository}"`);
+  return out === null ? null : out.split('\n').map((l) => l.replace(/^.*refs\/tags\//, '').trim()).filter(Boolean);
+}
+
+// Latest release of each upstream from its repository's tags. Reads only; never installs or updates.
+export function upstreamReleases(manifest, readTags = lsRemoteTags) {
+  return (manifest?.upstreams ?? []).map((u) => {
+    const check = `${u.id} release`;
+    const tags = readTags(u.repository);
+    const r = tags && compareRelease(u.version, tags);
+    if (!r) return { level: 'info', check, detail: `could not read release tags from ${u.repository}` };
+    if (r.change === 'none') return { level: 'ok', check, detail: `v${u.version} is the latest release` };
+    const major = r.change === 'major';
+    return { level: major ? 'warn' : 'info', check,
+      detail: major ? `major release v${r.latest} available, factory tested with v${u.version}` : `v${r.latest} available (${r.change}), factory tested with v${u.version}`,
+      fix: `${major ? 'Read its migration notes first. ' : ''}Follow docs/integrations/UPDATE_GUIDE.md in the factory repository; nothing was installed.` };
+  });
+}
+
+export function diagnose({ project, skipCommands = false, upstream = false } = {}) {
   const out = [];
   const add = (level, check, detail, fix) => out.push({ level, check, detail, ...(fix ? { fix } : {}) });
   const manifest = readJson(path.join(ROOT, 'integrations', 'manifest.json'));
@@ -99,6 +135,8 @@ export function diagnose({ project, skipCommands = false } = {}) {
     }
   }
 
+  if (upstream) out.push(...upstreamReleases(manifest));
+
   if (project) {
     const dir = path.resolve(project);
     const file = path.join(dir, '.orchestra', 'project.json');
@@ -130,7 +168,7 @@ export function diagnose({ project, skipCommands = false } = {}) {
 
 function main(argv) {
   const i = argv.indexOf('--project');
-  const results = diagnose({ project: i === -1 ? undefined : argv[i + 1] });
+  const results = diagnose({ project: i === -1 ? undefined : argv[i + 1], upstream: argv.includes('--upstream') });
   if (argv.includes('--json')) console.log(JSON.stringify(results, null, 2));
   else {
     for (const r of results) {
@@ -138,7 +176,7 @@ function main(argv) {
       if (r.fix) console.log(`      fix: ${r.fix}`);
     }
     const n = (l) => results.filter((r) => r.level === l).length;
-    console.log(`\n${n('ok')} ok, ${n('info')} info, ${n('warn')} warn, ${n('fail')} fail. Presence and versions only; upstream behaviour is not tested.`);
+    console.log(`\n${n('ok')} ok, ${n('info')} info, ${n('warn')} warn, ${n('fail')} fail. Presence and versions only; upstream behaviour is not tested.${argv.includes('--upstream') ? '' : ' Add --upstream to compare with the latest releases.'}`);
   }
   return results.some((r) => r.level === 'fail') ? 1 : 0;
 }

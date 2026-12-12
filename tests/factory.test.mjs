@@ -9,7 +9,7 @@ import { parseFrontmatter, loadTasks, checkTasks } from '../scripts/lib/tasks.mj
 import { isSecretFile, findSecrets } from '../scripts/lib/secrets.mjs';
 import { init, detect } from '../scripts/init-project.mjs';
 import { renderBoard, summary } from '../scripts/board.mjs';
-import { diagnose, unapprovedGates } from '../scripts/doctor.mjs';
+import { diagnose, unapprovedGates, compareRelease, upstreamReleases } from '../scripts/doctor.mjs';
 import { validate } from '../scripts/validate-factory.mjs';
 import { measure, format } from '../scripts/metrics.mjs';
 import { codeState } from '../scripts/code-state.mjs';
@@ -312,6 +312,39 @@ test('code state ignores docs and changes with any code change, committed or not
   assert.notEqual(s1, s0);
   fs.writeFileSync(path.join(dir, 'src/new.js'), 'n');
   assert.notEqual(codeState(dir), s1);
+});
+
+test('doctor compares a pinned version with the latest release tag', () => {
+  const tags = ['v7.0.1', 'v7.0.2', 'v7.1.0', 'v7.1.0-rc.1', 'latest'];
+  assert.deepEqual(compareRelease('7.0.2', tags), { latest: '7.1.0', change: 'minor' });
+  assert.deepEqual(compareRelease('7.1.0', tags), { latest: '7.1.0', change: 'none' });
+  assert.deepEqual(compareRelease('2.2.3', ['v2.2.3', 'v2.2.10', 'v2.10.0', 'v3.0.0']), { latest: '3.0.0', change: 'major' });
+  assert.deepEqual(compareRelease('1.102.1.0', ['v1.109.3.0', 'v1.110.3.0']), { latest: '1.110.3.0', change: 'minor' });
+  assert.deepEqual(compareRelease('1.110.3.0', ['v1.110.3.1']), { latest: '1.110.3.1', change: 'patch' });
+  // Below 1.0, a minor step may break things: treated as major.
+  assert.deepEqual(compareRelease('0.9.114', ['v0.9.129']), { latest: '0.9.129', change: 'patch' });
+  assert.deepEqual(compareRelease('0.9.114', ['v0.9.129', 'v1.0.0']), { latest: '1.0.0', change: 'major' });
+  assert.deepEqual(compareRelease('0.9.114', ['v0.10.0']), { latest: '0.10.0', change: 'major' });
+  assert.equal(compareRelease('1.0.0', ['nightly']), null);
+});
+
+test('doctor --upstream reports each upstream against its latest release, without installing anything', () => {
+  const manifest = { upstreams: [
+    { id: 'a', version: '2.2.3', repository: 'https://example.test/a.git' },
+    { id: 'b', version: '7.0.2', repository: 'https://example.test/b.git' },
+    { id: 'c', version: '0.9.114', repository: 'https://example.test/c.git' },
+    { id: 'd', version: '1.0.0', repository: 'https://example.test/d.git' },
+  ] };
+  const tags = { a: ['v2.2.3'], b: ['v7.0.2', 'v7.1.0'], c: ['v0.9.129', 'v1.0.0'], d: null };
+  const asked = [];
+  const r = upstreamReleases(manifest, (repo) => { asked.push(repo); return tags[repo.match(/\/(\w)\.git$/)[1]]; });
+  assert.deepEqual(asked, manifest.upstreams.map((u) => u.repository));
+  assert.deepEqual(r.map((x) => [x.level, x.check]), [['ok', 'a release'], ['info', 'b release'], ['warn', 'c release'], ['info', 'd release']]);
+  assert.equal(r[0].detail, 'v2.2.3 is the latest release');
+  assert.match(r[1].detail, /^v7\.1\.0 available \(minor\), factory tested with v7\.0\.2$/);
+  assert.match(r[2].detail, /^major release v1\.0\.0 available, factory tested with v0\.9\.114$/);
+  assert.match(r[2].fix, /UPDATE_GUIDE\.md/);
+  assert.match(r[3].detail, /could not read release tags/);
 });
 
 test('metrics measures run time, approval waits, checks, idle gaps and report length', () => {

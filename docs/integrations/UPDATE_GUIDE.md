@@ -2,6 +2,10 @@
 
 Nothing updates automatically. Each upstream is updated on purpose, one at a time.
 
+## Finding out
+
+Run `node scripts/doctor.mjs --upstream` monthly. It reads each upstream's release tags with `git ls-remote` and reports, per upstream, the latest release against the pinned version: `ok` when current, `info` for a minor or patch release, `warn` for a major one (below 1.0, a minor step counts as major). It installs nothing.
+
 ## Procedure
 
 1. **Read the changes.** Open the upstream's release notes and changelog between the pinned version in `integrations/manifest.json` and the new one.

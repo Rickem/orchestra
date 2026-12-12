@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-12-12
+
+- `doctor --upstream` compares each upstream's pinned version with its latest release tag (`git ls-remote`, read-only): `ok` when current, `info` for a minor or patch release, `warn` for a major one. Below 1.0 a minor step counts as major. Nothing is installed. Without the flag the doctor stays offline.
+- Monthly routine (`MAINTENANCE.md`) and `UPDATE_GUIDE.md` use it. Before this, a new release was found only by chance.
+- First run, 2026-12-12: ECC current at 2.2.3; gstack 1.110.3.0 and superpowers 7.1.0 available (minor); graphify 1.0.0 available (major, pinned 0.9.114). None assessed yet.
+- Not tested: tag formats other than `v1.2.3` and `1.2.3.4`, which are ignored and reported as unreadable.
+
 ## 0.4.0 — 2026-12-12
 
 Measured first: across five projects the main session was busy 10–40 hours and stood waiting about as long again, on the user, on prompts and on review loops. Agent run time was small. Figures in `docs/governance/METRICS_BASELINE.md`.
