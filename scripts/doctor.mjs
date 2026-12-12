@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Reports prerequisites, installed upstreams versus the integration manifest, and project
 // configuration issues. Checks presence and version files only; it runs no upstream skill.
-// --upstream also reads each upstream's release tags with `git ls-remote` (network, read-only).
+// --upstream also reads each upstream's latest release (network, read-only): its package registry when the
+// manifest names one in releaseSource, otherwise its release tags with `git ls-remote`.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadTasks, checkTasks } from './lib/tasks.mjs';
 
@@ -80,13 +81,24 @@ function lsRemoteTags(repository) {
   return out === null ? null : out.split('\n').map((l) => l.replace(/^.*refs\/tags\//, '').trim()).filter(Boolean);
 }
 
-// Latest release of each upstream from its repository's tags. Reads only; never installs or updates.
-export function upstreamReleases(manifest, readTags = lsRemoteTags) {
+// The latest published version on PyPI. Node's fetch runs in a child process so the doctor stays synchronous.
+function pypiVersions(pkg) {
+  if (!/^[A-Za-z0-9._-]+$/.test(pkg)) return null;
+  const script = `fetch('https://pypi.org/pypi/${pkg}/json').then((r) => r.json()).then((j) => console.log(j.info.version)).catch(() => process.exit(1))`;
+  try { return [execFileSync(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).toString().trim()]; } catch { return null; }
+}
+
+// Latest release of each upstream. A repository can keep a stale tag numbered above its real releases
+// (graphify's v1.0.0 predates 0.9.x and was never published), so a registry, where the manifest names one
+// in `releaseSource`, wins over tags. Reads only; never installs or updates.
+export function upstreamReleases(manifest, readers = {}) {
+  const read = { tags: lsRemoteTags, pypi: pypiVersions, ...readers };
   return (manifest?.upstreams ?? []).map((u) => {
     const check = `${u.id} release`;
-    const tags = readTags(u.repository);
-    const r = tags && compareRelease(u.version, tags);
-    if (!r) return { level: 'info', check, detail: `could not read release tags from ${u.repository}` };
+    const pypi = u.releaseSource?.type === 'pypi';
+    const versions = pypi ? read.pypi(u.releaseSource.package) : read.tags(u.repository);
+    const r = versions && compareRelease(u.version, versions);
+    if (!r) return { level: 'info', check, detail: `could not read releases from ${pypi ? `PyPI package ${u.releaseSource.package}` : u.repository}` };
     if (r.change === 'none') return { level: 'ok', check, detail: `v${u.version} is the latest release` };
     const major = r.change === 'major';
     return { level: major ? 'warn' : 'info', check,

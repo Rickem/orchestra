@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "factoryVersion": "0.4.1",
+  "factoryVersion": "0.4.2",
   "lastCompatibilityCheck": "2026-11-21",
   "claudeCode": { "testedVersion": "2.1.283", "requiredFeatures": ["plugins", "skills", "subagents", "PreToolUse hooks"] },
   "upstreams": [
@@ -88,6 +88,7 @@
       "id": "graphify",
       "name": "graphify",
       "repository": "https://github.com/Graphify-Labs/graphify",
+      "releaseSource": { "type": "pypi", "package": "graphifyy" },
       "license": "Apache-2.0",
       "installMethod": "pip install graphifyy, then graphify install --platform claude",
       "locate": { "type": "skills-dir", "dir": "graphify", "versionFile": ".graphify_version" },

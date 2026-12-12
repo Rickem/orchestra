@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 2026-12-12
+
+- Fix: `doctor --upstream` reported a major graphify release, 1.0.0, that does not exist. The repository's `v1.0.0` tag is from April 2026 (package 0.1.10) and was never published; the highest tag is not always the latest release. An upstream can now name a package registry in the manifest (`releaseSource`), which wins over tags; graphify reads PyPI (`graphifyy`). The others keep release tags.
+- Assessment of the real graphify update, 0.9.114 to 0.9.129: every interface orchestra uses is unchanged; install, a code-only build of the sample project and `graphify explain` worked in a scratch environment. Cached code extractions re-run once on the next `--update` (no LLM). Not installed; the pin stays at 0.9.114.
+- Not tested: the full `/graphify` pipeline on 0.9.129.
+
 ## 0.4.1 — 2026-12-12
 
 - `doctor --upstream` compares each upstream's pinned version with its latest release tag (`git ls-remote`, read-only): `ok` when current, `info` for a minor or patch release, `warn` for a major one. Below 1.0 a minor step counts as major. Nothing is installed. Without the flag the doctor stays offline.

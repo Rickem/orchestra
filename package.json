@@ -1,6 +1,6 @@
 {
   "name": "orchestra-factory",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Development scripts for the orchestra software factory plugin. No runtime dependencies.",
   "type": "module",

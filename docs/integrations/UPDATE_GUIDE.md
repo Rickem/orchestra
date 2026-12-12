@@ -4,7 +4,7 @@ Nothing updates automatically. Each upstream is updated on purpose, one at a tim
 
 ## Finding out
 
-Run `node scripts/doctor.mjs --upstream` monthly. It reads each upstream's release tags with `git ls-remote` and reports, per upstream, the latest release against the pinned version: `ok` when current, `info` for a minor or patch release, `warn` for a major one (below 1.0, a minor step counts as major). It installs nothing.
+Run `node scripts/doctor.mjs --upstream` monthly. It reads each upstream's latest release (from the package registry when the manifest's `releaseSource` names one, otherwise from its release tags with `git ls-remote`) and reports, per upstream, the latest release against the pinned version: `ok` when current, `info` for a minor or patch release, `warn` for a major one (below 1.0, a minor step counts as major). It installs nothing. If an upstream's repository keeps a stale tag numbered above its real releases, give it a `releaseSource` in the manifest.
 
 ## Procedure
 

@@ -337,14 +337,26 @@ test('doctor --upstream reports each upstream against its latest release, withou
   ] };
   const tags = { a: ['v2.2.3'], b: ['v7.0.2', 'v7.1.0'], c: ['v0.9.129', 'v1.0.0'], d: null };
   const asked = [];
-  const r = upstreamReleases(manifest, (repo) => { asked.push(repo); return tags[repo.match(/\/(\w)\.git$/)[1]]; });
+  const r = upstreamReleases(manifest, { tags: (repo) => { asked.push(repo); return tags[repo.match(/\/(\w)\.git$/)[1]]; } });
   assert.deepEqual(asked, manifest.upstreams.map((u) => u.repository));
   assert.deepEqual(r.map((x) => [x.level, x.check]), [['ok', 'a release'], ['info', 'b release'], ['warn', 'c release'], ['info', 'd release']]);
   assert.equal(r[0].detail, 'v2.2.3 is the latest release');
   assert.match(r[1].detail, /^v7\.1\.0 available \(minor\), factory tested with v7\.0\.2$/);
   assert.match(r[2].detail, /^major release v1\.0\.0 available, factory tested with v0\.9\.114$/);
   assert.match(r[2].fix, /UPDATE_GUIDE\.md/);
-  assert.match(r[3].detail, /could not read release tags/);
+  assert.match(r[3].detail, /could not read releases from https:\/\/example\.test\/d\.git/);
+});
+
+test('doctor --upstream reads a package registry instead of tags when the manifest names one', () => {
+  // graphify's repository keeps a stale v1.0.0 tag from before 0.9.x; PyPI's latest is the real release.
+  const manifest = { upstreams: [{ id: 'graphify', version: '0.9.114', repository: 'https://example.test/g.git', releaseSource: { type: 'pypi', package: 'graphifyy' } }] };
+  const asked = [];
+  const readers = { tags: () => { throw new Error('tags must not be read'); }, pypi: (pkg) => { asked.push(pkg); return ['0.9.129']; } };
+  const [r] = upstreamReleases(manifest, readers);
+  assert.deepEqual(asked, ['graphifyy']);
+  assert.deepEqual([r.level, r.detail], ['info', 'v0.9.129 available (patch), factory tested with v0.9.114']);
+  const [none] = upstreamReleases(manifest, { pypi: () => null });
+  assert.match(none.detail, /could not read releases from PyPI package graphifyy/);
 });
 
 test('metrics measures run time, approval waits, checks, idle gaps and report length', () => {
