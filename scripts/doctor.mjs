@@ -50,9 +50,13 @@ export function unapprovedGates(dir, config, home = claudeHome()) {
     const prefix = r.replace(/(:\*|\s\*|\*)$/, '');
     return prefix !== r ? cmd.startsWith(prefix) : cmd === r;
   });
+  // Claude Code approves a chain only if every part is approved, so each part needs its own rule.
+  // shortcut: splits on operators without parsing quotes; parse properly if a gate quotes `&&`, `;` or `|`.
+  const parts = (cmd) => cmd.split(/&&|\|\||;|\|/).map((s) => s.trim()).filter(Boolean);
   return Object.entries(config.gates ?? {})
-    .filter(([, g]) => g?.command && g.command !== 'manual' && !allowed(g.command))
-    .map(([name, g]) => ({ name, command: g.command }));
+    .filter(([, g]) => g?.command && g.command !== 'manual')
+    .map(([name, g]) => ({ name, command: g.command, parts: parts(g.command).filter((p) => !allowed(p)) }))
+    .filter((g) => g.parts.length);
 }
 
 export function diagnose({ project, skipCommands = false } = {}) {
@@ -108,7 +112,7 @@ export function diagnose({ project, skipCommands = false } = {}) {
       if (!config.stack?.language) add('info', 'stack', 'language not set', 'Record the stack with /orchestra:architecture.');
       const unapproved = unapprovedGates(dir, config, home);
       if (unapproved.length) add('warn', 'agent permissions', `gate commands that prompt for approval: ${unapproved.map((g) => g.command).join(', ')}; a background agent waits on the prompt`,
-        `With the user's approval, add ${unapproved.map((g) => `"Bash(${g.command} *)"`).join(', ')} to permissions.allow in .claude/settings.json (applies once the folder is trusted).`);
+        `With the user's approval, add ${[...new Set(unapproved.flatMap((g) => g.parts))].map((p) => `"Bash(${p} *)"`).join(', ')} to permissions.allow in .claude/settings.json (applies once the folder is trusted).`);
       const tasks = loadTasks(dir, config);
       const problems = checkTasks(tasks);
       const errors = problems.filter((p) => p.level === 'error');

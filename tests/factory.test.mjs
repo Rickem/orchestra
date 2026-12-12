@@ -269,6 +269,31 @@ test('doctor lists gate commands that would make a background agent wait for app
   assert.deepEqual(unapprovedGates(dir, config, home), []);
 });
 
+test('doctor checks each part of a chained gate command and suggests one rule per part', () => {
+  const home = tmp();
+  const dir = tmp();
+  const chain = 'pnpm -r test && pnpm --filter api test:integration';
+  const config = { gates: { test: { command: chain } } };
+  fs.mkdirSync(path.join(dir, '.claude'));
+  const allow = (...rules) => fs.writeFileSync(path.join(dir, '.claude/settings.json'), JSON.stringify({ permissions: { allow: rules } }));
+  // Claude Code approves a chain only if every part is approved, so a rule for the first part is not enough.
+  allow('Bash(pnpm -r test *)');
+  assert.deepEqual(unapprovedGates(dir, config, home), [{ name: 'test', command: chain, parts: ['pnpm --filter api test:integration'] }]);
+  allow('Bash(pnpm -r test *)', 'Bash(pnpm --filter api test:integration *)');
+  assert.deepEqual(unapprovedGates(dir, config, home), []);
+
+  allow();
+  fs.mkdirSync(path.join(dir, '.orchestra'));
+  fs.writeFileSync(path.join(dir, '.orchestra/project.json'), JSON.stringify({ name: 'x', gates: config.gates }));
+  const saved = process.env.ORCHESTRA_CLAUDE_HOME;
+  process.env.ORCHESTRA_CLAUDE_HOME = home;
+  let w;
+  try { w = diagnose({ skipCommands: true, project: dir }).find((x) => x.check === 'agent permissions'); }
+  finally { if (saved === undefined) delete process.env.ORCHESTRA_CLAUDE_HOME; else process.env.ORCHESTRA_CLAUDE_HOME = saved; }
+  assert.match(w.fix, /"Bash\(pnpm -r test \*\)", "Bash\(pnpm --filter api test:integration \*\)"/);
+  assert.ok(!w.fix.includes('&&'), w.fix);
+});
+
 test('code state ignores docs and changes with any code change, committed or not', () => {
   const dir = tmp();
   const g = (...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd: dir });

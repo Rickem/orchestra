@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4 — 2026-12-11
+
+- Fix: the doctor checked a chained gate command (`a && b`) as one command, so a rule for its first part marked the whole chain approved, and its fix suggested one rule for the whole chain, which Claude Code never matches. It now checks each part and suggests one `Bash(<part> *)` rule per unapproved part. `/orchestra:init` offers rules the same way.
+- Found by running the doctor on a project whose test gate is `pnpm -r test && pnpm --filter api test:integration`.
+
 ## 0.3.3 — 2026-12-11
 
 - Review evidence (`standards/severity.md`, `/orchestra:code-review`): every defect finding names a concrete case or is dropped; "unused" needs a repository-wide search; scale is judged against the load the project expects, stated in the review.
