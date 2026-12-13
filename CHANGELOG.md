@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3 — 2026-12-13
+
+From a review of jsmastery-pro/skills 2.0.0 (MIT), whose ideas are adapted and credited in each file; it is not an upstream.
+
+- Fewer, batched questions: `concise-output.md` sorts each question first (find it in the repo, recommend a default, or ask what only the user knows) and asks at most four per message. `init`, `project-discovery` and `requirements` no longer ask one question at a time, which contradicted that rule. Across five projects the main session asked 41–52 questions, open 1,156–1,492 minutes in total, most answered with the recommended option (`METRICS_BASELINE.md`).
+- Open-decision test: `feature-implementation` step 3 names a source for each value the code must produce or choose; a value with no source is an open decision, asked once before coding. The implementer reports such a value instead of picking one. Aim: fewer "spec wrong" findings and review rounds.
+- `validate-factory` checks that rules copied into several files still match (`<!-- contract:NAME -->` markers). First use: the no-prompt shell rules in `implementer.md` and `acceptance-verifier.md`, the fix for approval waits of 456–663 minutes.
+- Not tested: a live lifecycle run on 0.4.3. Compare `metrics --since <install date>` after a sprint: main-session questions and minutes open, review rounds per task.
+
 ## 0.4.2 — 2026-12-12
 
 - Fix: `doctor --upstream` reported a major graphify release, 1.0.0, that does not exist. The repository's `v1.0.0` tag is from April 2026 (package 0.1.10) and was never published; the highest tag is not always the latest release. An upstream can now name a package registry in the manifest (`releaseSource`), which wins over tags; graphify reads PyPI (`graphifyy`). The others keep release tags.

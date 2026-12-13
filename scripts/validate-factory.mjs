@@ -24,6 +24,30 @@ function walk(dir, out = []) {
   return out;
 }
 
+// A rule that must read the same in several files sits between <!-- contract:NAME --> and
+// <!-- /contract:NAME -->. Every copy must match the others byte for byte.
+export function contractProblems(docs) {
+  const p = [];
+  const copies = new Map();
+  for (const { file, text } of docs) {
+    const t = text.replace(/\r\n/g, '\n');
+    for (const m of t.matchAll(/<!-- contract:([a-z0-9-]+) -->/g)) {
+      const name = m[1];
+      const end = t.indexOf(`<!-- /contract:${name} -->`, m.index);
+      if (end < 0) { p.push(`${file}: contract ${name} is not closed`); continue; }
+      const body = t.slice(m.index + m[0].length, end);
+      if (!copies.has(name)) copies.set(name, []);
+      copies.get(name).push({ file, body });
+    }
+  }
+  for (const [name, list] of copies) {
+    if (list.length < 2) p.push(`contract ${name} has one copy (${list[0].file}); remove the markers or add the other copy`);
+    for (const c of list.slice(1))
+      if (c.body !== list[0].body) p.push(`contract ${name}: ${c.file} differs from ${list[0].file}; edit every copy the same way`);
+  }
+  return p;
+}
+
 export function validate(root = ROOT) {
   const results = [];
   const rel = (p) => path.relative(root, p).replace(/\\/g, '/');
@@ -89,6 +113,8 @@ export function validate(root = ROOT) {
     if (!list.length) p.push('no agents found');
     check('agent definitions', p);
   }
+
+  check('copied rules match', contractProblems(md.map((f) => ({ file: rel(f), text: read(f) }))));
 
   {
     const p = [];

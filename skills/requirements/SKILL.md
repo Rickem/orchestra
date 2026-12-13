@@ -20,7 +20,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/principles.md` and `${CLAUDE_PLUGIN_ROOT}/
    - The security and privacy table is answered row by row, using `${CLAUDE_PLUGIN_ROOT}/standards/security-privacy.md`.
    - Accessibility and performance needs are stated or marked not applicable with a reason.
 3. For a product-level challenge of scope and priorities, offer gstack `/plan-ceo-review` on the PRD. Optional. It appends its own report to the PRD; keep it under a clear heading and treat the findings as input, never as approval.
-4. Put open questions to the user one at a time, most blocking first.
+4. Put open questions to the user in batches as `${CLAUDE_PLUGIN_ROOT}/standards/concise-output.md` says: at most four per message, most blocking first, each with your recommended option where there is one.
 
 ## Output
 

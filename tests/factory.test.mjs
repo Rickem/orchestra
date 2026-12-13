@@ -10,7 +10,7 @@ import { isSecretFile, findSecrets } from '../scripts/lib/secrets.mjs';
 import { init, detect } from '../scripts/init-project.mjs';
 import { renderBoard, summary } from '../scripts/board.mjs';
 import { diagnose, unapprovedGates, compareRelease, upstreamReleases } from '../scripts/doctor.mjs';
-import { validate } from '../scripts/validate-factory.mjs';
+import { validate, contractProblems } from '../scripts/validate-factory.mjs';
 import { measure, format } from '../scripts/metrics.mjs';
 import { codeState } from '../scripts/code-state.mjs';
 
@@ -460,6 +460,16 @@ test('metrics splits main-session time into busy, waiting on you and stuck', () 
   assert.deepEqual([r.stalls.top[0].agent, r.stalls.top[0].cause, Math.round(r.stalls.top[0].seconds / 60)], ['main session', 'approval wait', 600]);
   assert.match(format(r), /^Main session: busy 6m, waiting on you 40m \(1 question open 20m; 3 messages from you\)$/m);
   assert.equal(measure(proj, { home, since: at(700) }).main.messages, 1);
+});
+
+test('copied rule blocks must match in every file', () => {
+  const block = (body) => `intro\n<!-- contract:shell -->\n${body}\n<!-- /contract:shell -->\n`;
+  const same = block('- one call');
+  assert.deepEqual(contractProblems([{ file: 'a.md', text: same }, { file: 'b.md', text: same.replace(/\n/g, '\r\n') }]), []);
+  assert.deepEqual(contractProblems([{ file: 'a.md', text: same }, { file: 'b.md', text: block('- one call, no pipes') }]),
+    ['contract shell: b.md differs from a.md; edit every copy the same way']);
+  assert.match(contractProblems([{ file: 'a.md', text: same }])[0], /^contract shell has one copy \(a\.md\)/);
+  assert.match(contractProblems([{ file: 'a.md', text: '<!-- contract:shell -->\nx' }, { file: 'b.md', text: same }])[0], /^a\.md: contract shell is not closed$/);
 });
 
 test('the factory repository passes its own validation', () => {

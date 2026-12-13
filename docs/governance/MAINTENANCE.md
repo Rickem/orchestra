@@ -26,4 +26,4 @@ Semantic versions. A change that alters a task format, a gate or a required proj
 
 ## What validation covers
 
-`validate-factory.mjs` checks files, formats, references, links, obvious secrets, the manifest and the sample project. It does not run skills or agents. Behaviour is checked by using the workflows on the sample project and recording the result in `docs/VALIDATION_REPORT.md`.
+`validate-factory.mjs` checks files, formats, references, links, obvious secrets, the manifest, the sample project, and that rules copied into several files (between `<!-- contract:NAME -->` markers) still match. It does not run skills or agents. Behaviour is checked by using the workflows on the sample project and recording the result in `docs/VALIDATION_REPORT.md`.

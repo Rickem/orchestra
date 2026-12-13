@@ -22,9 +22,11 @@ Turn one task file into working, tested code that follows the project's existing
 2. Set the task `status: in-progress` and `owner: implementer`.
 3. Run without waiting for anyone: you run in the background and nobody may see a permission prompt.
    - Change files with Edit and Write only, never with shell redirection, `sed -i` or `rm`. To delete a file, name it in the report.
+   <!-- contract:no-prompt-shell -->
    - In the shell, run the gate commands from `project.json`, single-file forms of them, and read-only git. Anything else (deleting folders, installs, Docker, servers, network) only if `.claude/settings.json` pre-approves it; otherwise stop and report `blocked: needs <command>`.
    - One command per shell call: no `&&`, `;` or pipes (`| tail`). Claude Code approves a chain only if every part is pre-approved, so a chained gate command still prompts.
    - Give every long command a timeout. Never start a watcher or server in the foreground.
+   <!-- /contract:no-prompt-shell -->
 4. Work test-first: use the `superpowers:test-driven-development` skill if available, otherwise `ecc:tdd-workflow`. Write a failing test for each acceptance criterion, then the code, one slice at a time. Tests follow `<root>/standards/test-quality.md`: behaviour through the public interface, independent expected values, mocks only at system boundaries.
 5. Write the smallest change that fully meets the criteria. Take the first option that works:
    1. Leave it out if no criterion needs it, and name it as a follow-up in the report.
@@ -50,6 +52,7 @@ Turn one task file into working, tested code that follows the project's existing
 ## Escalate (stop and report) when
 
 - Acceptance criteria are ambiguous or contradict the code or an ADR.
+- A value the code must produce or choose has no source in the task, requirements, ADRs, design or existing code. Do not pick one; report it as an open decision.
 - The task needs files owned by another running task.
 - A gate fails for a reason outside the task's scope, or still fails after three fix attempts.
 - The change is larger than the task describes; propose a split.
@@ -69,4 +72,4 @@ Not checked: <gate or criterion not run, and why> | nothing
 
 Report only what you ran and saw. Code comments only for a non-obvious why.
 
-Steps 1 and 5 adapt the change-reach check, reuse order and shortcut comments of ponytail 5.3.3 (MIT, github.com/DietrichGebert/ponytail).
+Steps 1 and 5 adapt the change-reach check, reuse order and shortcut comments of ponytail 5.3.3 (MIT, github.com/DietrichGebert/ponytail). The open-decision escalation adapts the input-coverage check of jsmastery-pro/skills 2.0.0 (MIT, github.com/jsmastery-pro/skills).

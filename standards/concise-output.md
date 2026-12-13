@@ -41,4 +41,12 @@ Subject of 72 characters or fewer in the imperative; a body only when the reason
 
 ## Questions to the user
 
-Put every decision a step needs in one ask before the step starts, one question per decision, your recommended option first. Do not ask what the requirements, ADRs or design already decide.
+Sort each question before asking it:
+
+- **Find it:** the repository, requirements, ADRs or design already answer it. Do not ask; say what you found in the report.
+- **Recommend:** a choice with a sound default. Ask it with your recommended option first, so a yes is enough.
+- **Ask:** only the user knows it (goals, users, budget, deadline, the risk they accept). Ask it plainly.
+
+Put every decision a step needs in one ask before the step starts, one question per decision, at most four per message (what one question form holds), most blocking first. If more remain, ask the next batch after the answers; never one question at a time.
+
+The sorting adapts the question triage of jsmastery-pro/skills 2.0.0 (MIT, github.com/jsmastery-pro/skills).
