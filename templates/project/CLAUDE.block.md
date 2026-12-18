@@ -4,7 +4,7 @@
 This project uses the orchestra software factory.
 
 - Project configuration: `.orchestra/project.json` (stack, quality gates, protected paths).
-- Tasks: `docs/development/tasks/`. Status moves only on evidence; only the user sets `accepted`.
+- Tasks: `docs/development/tasks/`. Status moves only on evidence; only the user sets `accepted`, once per sprint at the demo, never task by task. Dependent tasks start at `verified`.
 - Decisions: `docs/architecture/decisions/` (ADRs). Project decisions override factory defaults.
 - Workflows: `/orchestra:project-discovery`, `:requirements`, `:architecture`, `:ui-design`, `:sprint-planning`, `:feature-implementation`, `:testing`, `:code-review`, `:security-review`, `:release`, `:project-handover`, `:board`, `:metrics`, `:retro`. Only the user can start `:init` and `:release`.
 - Never state that a check passed unless it was run and the result seen.

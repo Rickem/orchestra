@@ -4,11 +4,11 @@
 
 | Situation | Tier | Run |
 |---|---|---|
-| Small fix in one module | light | One task file → `feature-implementation` → `testing` → `code-review` |
-| A feature | standard | `requirements` (for that feature) → `sprint-planning` → per task: `feature-implementation` → `testing` → `code-review` |
-| New project, or anything touching auth, payments, personal data, migrations or infrastructure | full | Every stage in [`standards/lifecycle.md`](standards/lifecycle.md), plus `security-review` |
+| A fix or a feature in one area (the default) | light | One task file → `feature-implementation` → `testing` → `code-review` |
+| Anything touching auth, payments, personal data, migrations or infrastructure, or a contract other tasks build on | standard | `requirements` (for that feature) → `sprint-planning` → per task: `feature-implementation` → `testing` → `code-review` + `security-review` → acceptance verifier |
+| New project, or architecture-sensitive work across modules | full | Every stage in [`standards/lifecycle.md`](standards/lifecycle.md) |
 
-Not every task needs every agent. The tier decides. On the standard and full tiers a task that touches UI adds `ui-design review` after `code-review`.
+Not every task needs every agent. The tier decides. A new project's first sprint is a walking skeleton: one flow running end to end, the rest stubbed. Every sprint ends in a demo, where you accept its verified tasks in one answer. On the standard and full tiers a task that touches UI adds `ui-design review` after `code-review`.
 
 ## The workflows
 
@@ -19,7 +19,7 @@ Not every task needs every agent. The tier decides. On the standard and full tie
 | `/orchestra:requirements` | Accepted discovery | `PRD.md`, `REQUIREMENTS.md` | Yes |
 | `/orchestra:architecture` | Approved requirements | `SYSTEM_ARCHITECTURE.md`, ADRs, `stack` | Yes |
 | `/orchestra:ui-design` | A brief (`direct`), a UI task (`build`) or rendered UI (`review`) | `docs/design/DESIGN.md`, `SCREENS.md`; design findings in `REVIEW_LOG.md` | Yes, on the direction; to waive a Critical or High finding |
-| `/orchestra:sprint-planning` | Approved architecture | Task files, sprint file | Yes |
+| `/orchestra:sprint-planning` | Approved architecture | Task files, sprint file with its demo goal | Yes; and once at sprint end to accept the verified tasks |
 | `/orchestra:feature-implementation` | One task | Code, tests, status `implemented-unverified` | Plan confirmation on standard and full tiers |
 | `/orchestra:testing` | Task or diff | Verification log, status `in-review` | No |
 | `/orchestra:code-review` | The diff | Findings in `REVIEW_LOG.md`; on a pass, status `verified` (through the acceptance verifier on standard and full tiers, after the design review for UI tasks) | To waive a Critical or High finding |
@@ -37,7 +37,7 @@ Not every task needs every agent. The tier decides. On the standard and full tie
 
 One Markdown file per task in `docs/development/tasks/`, with frontmatter (`id`, `title`, `status`, `tier`, `owner`, `requirement`, `depends_on`, `files`) and fixed sections. The template is [`templates/development/TASK.md`](templates/development/TASK.md).
 
-`not-started` → `in-progress` → `implemented-unverified` → `in-review` → `verified` → `accepted`, with `blocked` available at any point. The implementer cannot set `verified`; only you set `accepted`. Every check adds a line to the task's verification log. Details: [`standards/quality-gates.md`](standards/quality-gates.md).
+`not-started` → `in-progress` → `implemented-unverified` → `in-review` → `verified` → `accepted`, with `blocked` available at any point. The implementer cannot set `verified`; only you set `accepted`, once per sprint at the demo. Dependent tasks start at `verified`, so work does not wait for you. Every check adds a line to the task's verification log. Details: [`standards/quality-gates.md`](standards/quality-gates.md).
 
 ## The board
 
@@ -86,7 +86,7 @@ Every report and comment follows [`standards/concise-output.md`](standards/conci
 
 ## What needs your approval, always
 
-Push, merge, deploy, destructive migrations, credential changes, overwriting existing files, waiving a required gate or a Critical or High finding, and marking a task `accepted`.
+Push, merge, deploy, destructive migrations, credential changes, overwriting existing files, waiving a required gate or a Critical or High finding, and accepting a sprint's tasks at its demo.
 
 ## Known limitations
 

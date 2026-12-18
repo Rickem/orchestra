@@ -25,6 +25,6 @@ The board is read-only. It reads task files and writes one HTML file; it never c
 
 - A card shows ID, title, owner, tier, dependencies and the last line of the verification log.
 - `implemented-unverified` means code exists but no gate has confirmed it.
-- Only the user moves a task to `accepted`.
+- Only the user moves a task to `accepted`, once per sprint at the demo (`/orchestra:sprint-planning`, Sprint end).
 
 The board shows task state. To watch an agent work live, open its session in the Claude app sidebar.

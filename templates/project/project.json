@@ -1,7 +1,7 @@
 {
   "orchestra": "0.1.0",
   "name": "{{PROJECT_NAME}}",
-  "defaultTier": "standard",
+  "defaultTier": "light",
   "stack": {
     "language": null,
     "runtime": null,

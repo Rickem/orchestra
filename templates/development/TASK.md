@@ -2,7 +2,7 @@
 id: {{ID}}
 title: {{TITLE}}
 status: not-started
-tier: standard
+tier: light
 owner: unassigned
 requirement:
 depends_on: []

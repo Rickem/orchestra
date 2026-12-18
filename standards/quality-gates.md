@@ -40,9 +40,11 @@ A task is done when every applicable item holds:
 | `implemented-unverified` | Code written; gates not yet run | Implementer |
 | `in-review` | Gates passed; review under way | Tester |
 | `verified` | Review clean and acceptance criteria independently confirmed | Acceptance verifier (standard, full); the review step (light) |
-| `accepted` | The user accepted it | User only |
+| `accepted` | The user accepted it | User only, once per sprint at the demo |
 
 The implementer never sets `verified` or `accepted` on their own work.
+
+The `acceptance` gate is the acceptance verifier's independent check, which sets `verified`; it is not a stop for the user. Dependent tasks start at `verified`. The user accepts the sprint's verified tasks in one answer at the sprint demo (`/orchestra:sprint-planning`, Sprint end); never ask task by task.
 
 Order: command gates, then review (code review, security review if needed, design review for UI tasks), then acceptance. `verified` is never set while a required review is still pending. A test command that runs zero tests does not pass the `test` gate.
 

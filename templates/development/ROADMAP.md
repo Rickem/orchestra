@@ -4,7 +4,7 @@
 
 | Milestone | Outcome | Requirements | Target | Status |
 |---|---|---|---|---|
-| M1 | | FR-001 | | planned |
+| M1 Walking skeleton | One flow runs end to end on the real stack; the rest stubbed | FR-001 | | planned |
 
 ## Current sprint
 

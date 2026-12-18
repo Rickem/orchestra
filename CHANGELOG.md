@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — 2026-12-18
+
+Why: after 13 days on orchestra 0.3.0, one project had 31 of 38 tasks accepted and about 52k lines of TypeScript, but nothing a user could run end to end. Its first 4 days were foundations and 4 spikes. 11 API tasks ran before the first screen, on day 11. 32 tasks were on `standard`, 24 of its 57 commits were accept, verify, record or fix, and acceptance waited on the user task by task (once overnight). A smaller project built with superpowers had a working demo in 2 days.
+
+- Walking skeleton first (`sprint-planning` step 1): every sprint ends in something the user can run. The first sprint is the thinnest end-to-end path on the real stack, with the rest stubbed and each stub named. Spikes only when their answer could change the skeleton or a decision that is costly to reverse. Security controls are never stubbed on a path real users will reach. The `SPRINT` and `ROADMAP` templates carry the goal, the stubs and the demo.
+- Acceptance once per sprint: at sprint end the main session runs the demo and asks once to accept the verified tasks (`sprint-planning`, `quality-gates.md`, `lifecycle.md`, the `CLAUDE.md` block). The `acceptance` gate is the verifier's check, not a stop for the user. Dependent tasks already started at `verified`.
+- `light` is the default tier (task template, `defaultTier`). `standard` is for auth, authorization, payments, personal data, migrations, infrastructure, or a contract other tasks build on. A feature alone no longer means `standard`. Trade-off: `light` tasks skip the acceptance verifier and, for UI, the design review; code review and the gates still run.
+- Unchanged: Low findings were already logged, not fixed, from 0.4.0.
+- Migration: refresh the `CLAUDE.md` block with `init --claude-md --force CLAUDE.md`. Existing task files keep their tier.
+- Not tested: a live sprint on 0.5.0. Compare the days to the first runnable demo and the user-wait minutes from `metrics`.
+
 ## 0.4.3 — 2026-12-13
 
 From a review of jsmastery-pro/skills 2.0.0 (MIT), whose ideas are adapted and credited in each file; it is not an upstream.
