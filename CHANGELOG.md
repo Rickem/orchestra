@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0 — 2026-12-24
+
+Measured first, on one project over its first 5 days on 0.5.0 (`METRICS_BASELINE.md`): half of the user's messages only said commit, push or start the next task. Mediums from the design review and from re-reviews waited for a "fix". An integration suite of 22–30 minutes ran 20 times over four tasks, about 8.6 hours.
+
+- Fix without asking (`/orchestra:code-review`, Fix rounds): Critical, High and Medium from any review, and confirmed Lows of a few lines inside the task's files. At most two rounds, then open Mediums become tasks; an open Critical or High gets a third, then blocks. A Low fix causes no re-review, except one security check when it touches security-sensitive code. The user still decides on accepted risks, business rules and departures from approved documents.
+- One fix round for all reviews: the design review runs alongside the code and security reviews, no longer after them.
+- An approved sprint keeps going (`/orchestra:feature-implementation`, After verified): each verified task is committed locally and the next ready one starts. Push, merge, deploy, production changes, destructive migrations and credentials still need the user.
+- Adding a file (`parallel-work.md`): a task may add a file it must reach to its `files` list and report it. Not protected paths, dependency manifests, token or theme files, or a file an active task lists.
+- Slow gates (`quality-gates.md`): over 5 minutes, only affected tests run while working; the full suite runs once on the final code, by the verifier (or before `verified` on `light`). `verified` still needs that full pass. A slow command is listed under the gate's new optional `slow` key in `project.json`. Trade-off: some failures show up later.
+- `/orchestra:metrics`: leaves out time the computer slept (Windows event log), which it reported as slow edits; labels a long wait on a file tool as an approval wait; counts go-ahead messages and fix rounds per task; counts a resumed session's copied entries once.
+- Fix: `metrics` counted compaction summaries as your messages, missed most waits (bookkeeping entries sit just before your message) and could go negative on entries written late. It now also skips files older than `--since`. Waiting and message figures from earlier versions are not comparable.
+- Partly reverses 0.4.0, which logged every Low, because the user asked for them to be fixed anyway. The round limit and no re-review for Lows keep the loop it stopped from coming back.
+- Migration: refresh the `CLAUDE.md` block with `init --claude-md --force CLAUDE.md`. A sprint already running needs `Approved by` filled in its sprint file. `defaultTier` in an older `project.json` stays `standard` unless you change it.
+- Not tested: a live sprint on 0.6.0. Compare go-ahead messages, fix rounds and checks per run from `metrics`.
+
 ## 0.5.0 — 2026-12-18
 
 Why: after 13 days on orchestra 0.3.0, one project had 31 of 38 tasks accepted and about 52k lines of TypeScript, but nothing a user could run end to end. Its first 4 days were foundations and 4 spikes. 11 API tasks ran before the first screen, on day 11. 32 tasks were on `standard`, 24 of its 57 commits were accept, verify, record or fix, and acceptance waited on the user task by task (once overnight). A smaller project built with superpowers had a working demo in 2 days.

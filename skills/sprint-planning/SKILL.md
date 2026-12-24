@@ -25,7 +25,7 @@ If the project already uses an issue tracker, keep tasks there and create task f
 4. **Own files.** List in `files`, as an inline list such as `[src/a.js, test/a.test.js]`, the files or modules the task may edit. No two tasks that could run at the same time may share an entry. A UI task names its screens from `docs/design/SCREENS.md` under `## Scope`, never in `files`; token and theme files get one owning task.
 5. **Order.** Fill `depends_on`. Put shared interfaces (types, schemas, API contracts) in their own task, first. A contract already fixed in the architecture document needs no separate task. Order the rest so the first screen a user can open comes as early as the dependencies allow, not after every API task.
 6. **Group for parallel work.** Tasks with no dependency between them and no shared files form a parallel group. State the group in the sprint file. `/orchestra:feature-implementation` runs a ready group in parallel by default, one implementer per task in its own worktree.
-7. **Tier.** Set `tier` per task using `${CLAUDE_PLUGIN_ROOT}/standards/lifecycle.md`. `light` is the default. Anything touching auth, payments, personal data, migrations or infrastructure, or a contract other tasks build on, is at least `standard`. Do not create UI tasks on `standard` or `full` without an approved `docs/design/DESIGN.md`; run `/orchestra:ui-design direct` first. Such tasks need a design review after code review.
+7. **Tier.** Set `tier` per task using `${CLAUDE_PLUGIN_ROOT}/standards/lifecycle.md`. `light` is the default. Anything touching auth, payments, personal data, migrations or infrastructure, or a contract other tasks build on, is at least `standard`. Do not create UI tasks on `standard` or `full` without an approved `docs/design/DESIGN.md`; run `/orchestra:ui-design direct` first. Such tasks need a design review alongside code review.
 8. **Sprint file.** Write `docs/development/SPRINTS/sprint-NN.md` from the SPRINT template (create the folder if needed; leave the end date blank if none is set) and update `ROADMAP.md`.
 9. **Check.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/board.mjs" --project . --check` and fix anything it reports (bad status, missing dependency, overlapping files).
 
@@ -35,7 +35,7 @@ Task files, sprint file, and a report: sprint goal (the demo), task count, paral
 
 ## Gate
 
-The user approves the sprint before implementation starts.
+The user approves the sprint before implementation starts. Say what the approval covers: each verified task is committed locally and the next one starts without asking; pushes, merges, deployments and production changes still need their OK. Then fill `Approved by` with the date, and commit the plan locally with `git commit --only -- <plan files>` (`git add` new ones first).
 
 ## Sprint end
 

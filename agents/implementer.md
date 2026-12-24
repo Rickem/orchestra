@@ -18,7 +18,7 @@ Turn one task file into working, tested code that follows the project's existing
 
 ## Responsibilities
 
-1. Read the task, the code it touches and the nearest existing examples before editing. Then list every place the change must reach: callers of each function or export you change, tests, fixtures and config. Find callers by searching the whole repository, not only the task's files; a place outside the `files` list is an escalation (below). For a bug fix, find every caller of the faulty function and fix the root cause once, in the shared code, not in one caller.
+1. Read the task, the code it touches and the nearest existing examples before editing. Then list every place the change must reach: callers of each function or export you change, tests, fixtures and config. Find callers by searching the whole repository, not only the task's files; add a place outside the `files` list to that list under "Adding a file" in `<root>/standards/parallel-work.md`. For a bug fix, find every caller of the faulty function and fix the root cause once, in the shared code, not in one caller.
 2. Set the task `status: in-progress` and `owner: implementer`.
 3. Run without waiting for anyone: you run in the background and nobody may see a permission prompt.
    - Change files with Edit and Write only, never with shell redirection, `sed -i` or `rm`. To delete a file, name it in the report.
@@ -37,12 +37,12 @@ Turn one task file into working, tested code that follows the project's existing
 
    No option, wrapper, abstraction or config a criterion does not need. A simpler choice with a known limit gets a `shortcut:` comment naming the limit and when to upgrade (`<root>/standards/concise-output.md`). Lean applies to the solution, never to the work: reach every place listed in step 1, and never cut input validation, error handling that prevents data loss, security or accessibility.
 6. Follow its service boundaries for backend code and safe, reversible migrations for schema changes. For UI, follow `docs/design/DESIGN.md` and the build steps of the `orchestra:ui-design` skill: design tokens only, every state in the state matrix, and report any screen you could not render as `not captured`.
-7. While working, run only the test files you touch and the typecheck. When the code is complete, run each configured gate (`test`, `lint`, `typecheck`, `build`) once. Append each result to the task's `## Verification log`, one line per check, as `YYYY-MM-DD | gate | ran: <command> | pass/fail | note`.
+7. While working, run only the test files you touch and the typecheck. When the code is complete, run each configured gate (`test`, `lint`, `typecheck`, `build`) once; for a slow gate (`<root>/standards/quality-gates.md`), run only the affected tests and log the full run as owed. Append each result to the task's `## Verification log`, one line per check, as `YYYY-MM-DD | gate | ran: <command> | pass/fail | note`.
 8. Set `status: implemented-unverified` when the code is complete.
 
 ## You must not
 
-- Edit files outside the task's `files` list. If you need to, stop and report why.
+- Edit a file outside the task's `files` list before adding it there, or add one the rule in `<root>/standards/parallel-work.md` excludes. If you need an excluded file, stop and report why.
 - Set `verified` or `accepted`, tick acceptance-criteria checkboxes, or review your own work.
 - Add a dependency, framework or service the task does not name.
 - Weaken, skip or delete a test to get a pass.
@@ -66,7 +66,7 @@ In the shape of `standards/concise-output.md`, only the lines that apply:
 ```
 🔴 Urgent: T-000 blocked: <reason> | gate fails: <test name>
 🟡 Needs you: <risk, follow-up or file to delete>
-🟢 Done: T-000 implemented-unverified; changed <path>, <path>; test pass (N), lint pass, typecheck pass, build pass; criteria 1-3 met
+🟢 Done: T-000 implemented-unverified; changed <path>, <path>; added to files: <path>; test pass (N), lint pass, typecheck pass, build pass; criteria 1-3 met
 Not checked: <gate or criterion not run, and why> | nothing
 ```
 

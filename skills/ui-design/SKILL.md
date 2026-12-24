@@ -74,7 +74,7 @@ Inside the `orchestra:implementer` agent, which has no browser and cannot ask th
 
 ## Review
 
-Independent review of rendered UI, after `/orchestra:code-review` passes. Load `review.md`.
+Independent review of rendered UI, run alongside `/orchestra:code-review` so one fix round covers both. Load `review.md`.
 
 1. **Scope.** The task, the screens, the diff.
 2. **Capture.** Same sizes and modes as `build`, including the width sweep on the web, with the session's browser tool. Nothing can render: review source and tokens only. Flutter: golden tests, `flutter screenshot` or an emulator capture, plus `flutter analyze`. Record console and runtime errors, overflow and layout shift.
@@ -85,7 +85,7 @@ Independent review of rendered UI, after `/orchestra:code-review` passes. Load `
 7. **Compare** with the approved direction, components and interaction notes. A recorded exception is not a finding; an unrecorded departure is.
 8. **Classify** each finding with the design severity mapping in `review.md`, confirmed or potential, with a capture or `path:line` as evidence. A taste finding is Medium at most unless it contradicts the approved direction.
 9. **Log.** Append a block to `docs/quality/REVIEW_LOG.md`: date, task, reviewer, evidence labels, scope and limits, one line per finding, result.
-10. **Do not edit code.** If the user asks for fixes, hand the findings to `/orchestra:feature-implementation`; the fix passes testing and code review again before a new design review.
+10. **Do not edit code here.** For a task, its findings join the fix rounds of `/orchestra:code-review`, without asking the user. The design re-review covers only the screens the fix changed, with new captures. With no task, report only.
 
 ## Output
 
@@ -104,7 +104,7 @@ Then one line: `Result: pass | blocked (N Critical, N High) | not verified (sour
 
 - `direct`: the user approves the direction before any UI is built. A throwaway sample is not UI built.
 - `review`: any open Critical or High finding blocks the task. Only the user can waive one; record the waiver and reason in the review log. `not verified (source only)` does not satisfy a required design review unless the user waives it.
-- After a pass on a task whose code review, and security review if needed, are logged as passed: `light` tier, set `verified`; `standard` and `full`, dispatch `orchestra:acceptance-verifier`. Otherwise name the review still awaited. With no task, report only.
+- For a task, return to `/orchestra:code-review`: its fix rounds, then its "After a pass", set the status. Never set `verified` or dispatch the verifier from here. With no task, report only.
 
 ## On request: gstack
 

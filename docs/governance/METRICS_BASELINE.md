@@ -36,3 +36,20 @@ Measured with the main-session split added in 0.4.0, all runs to date. Busy is g
 
 5. **The work waits more than it runs.** Agent run time is small next to the main session's waits: questions (most answered with the recommended option), plan approvals and prompts on main-session shell chains.
 6. **Review loops.** One task passed its first review with no High, then had every finding fixed, three more review rounds and six full gate runs.
+
+## One project on factory 0.5.0 (measured 2026-12-24 with 0.6.0 metrics)
+
+First 5 days on 0.5.0, before the 0.6.0 rules. Figures above this section counted compaction summaries as user messages, missed most real waits, counted sleep, and counted resumed sessions twice; do not compare them with these.
+
+| Measure | Project H |
+|---|---|
+| Main session busy / waiting on the user | 1524 / 610 min |
+| Messages from the user, of which only a go-ahead (estimate) | 52, 33 |
+| Questions, minutes open | 30, 1356 min |
+| Fix rounds over reviewed tasks, most on one | 20 over 14, 4 |
+| Implementer run time, median / p90; checks per run | 26 / 138 min; 18 |
+| Full runs of the 22–30 minute integration suite, four tasks (counted by hand) | 20, about 8.6 h |
+| Computer asleep during calls | 3165 min |
+
+7. **Approvals that decide nothing.** Read by hand, 26 of the 52 messages only said commit, push or start the next task, and 36 of 41 readable answers were the recommended option.
+8. **A slow gate multiplies.** The implementer, each fix round and the verifier each ran it in full.

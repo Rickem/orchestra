@@ -25,7 +25,7 @@ One owner per capability. Orchestra skills call the owner by name and add gates,
 
 ## Rules when a routed skill runs
 
-- Orchestra's rules win where they differ: no commit, push or merge without the user's approval; plans live in the task file; findings are input, never approval.
+- Orchestra's rules win where they differ: no push or merge without the user's approval, and no commit except as `/orchestra:feature-implementation` (After verified) allows; plans live in the task file; findings are input, never approval.
 - A routed skill may write its own section into an orchestra document or its own files elsewhere (`docs/designs/`, `.gstack/`). Keep such output under a clear heading or link it; do not let it replace the orchestra document.
 - Routed skills may keep state outside the project (for example `~/.gstack`) and may show details of other projects from it. Never use those details.
 - Decline upgrade, telemetry and setup offers made mid-workflow; updates follow the update guide.

@@ -24,6 +24,8 @@ The aim is a better environment for the next run, not a verdict on the last one.
    |---|---|---|
    | Approval wait | `stuck` calls marked `approval wait` | Pre-approve the command in `.claude/settings.json`, or route the work through Edit/Write |
    | Repeated checks | `checks/run` well above the number of gates | Focused test command in `project.json`; slow suites (e2e) split from the per-edit loop |
+   | Needless approval | `only a go-ahead` close to the number of messages from you | Check the `CLAUDE.md` block is current (doctor) and the sprint file has `Approved by` |
+   | Review loop | `Fix rounds` above 2 on one task | Find which review started late or which fix broke something; run the reviews together |
    | Slow command | `stuck` calls marked `slow command` | Narrower command, a timeout, a cache |
    | Missing automated check | A review finding or defect a tool could have caught | A lint rule, hook or CI job, never a written rule; check first whether one exists but is not wired |
    | Missing guardrail | No pre-commit hook and no CI job running the gates | A CI job or hook running them |

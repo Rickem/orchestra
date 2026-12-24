@@ -20,7 +20,7 @@ Every orchestra agent and skill follows these. Project rules in `.orchestra/proj
 Stop and ask before any of these:
 
 - Production deployment or change to live infrastructure.
-- Push, merge, force-push, history rewrite, branch deletion.
+- Push, merge, force-push, history rewrite, branch deletion. (A local commit of a verified task in an approved sprint needs no approval.)
 - Destructive or irreversible database migration; deleting data.
 - Creating, rotating or changing credentials.
 - Overwriting an existing project file, hook, setting or instruction.

@@ -11,7 +11,7 @@ import { init, detect } from '../scripts/init-project.mjs';
 import { renderBoard, summary } from '../scripts/board.mjs';
 import { diagnose, unapprovedGates, compareRelease, upstreamReleases } from '../scripts/doctor.mjs';
 import { validate, contractProblems } from '../scripts/validate-factory.mjs';
-import { measure, format } from '../scripts/metrics.mjs';
+import { measure, format, parseSleepEvents, reviewRounds } from '../scripts/metrics.mjs';
 import { codeState } from '../scripts/code-state.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -455,11 +455,95 @@ test('metrics splits main-session time into busy, waiting on you and stuck', () 
   fs.writeFileSync(path.join(home, 'projects', key, 's1.jsonl'), main.map((e) => JSON.stringify(e)).join('\n'));
 
   const r = measure(proj, { home });
-  assert.deepEqual(r.main, { busyMinutes: 6, waitingMinutes: 40, questions: 1, questionMinutes: 20, messages: 3 });
+  assert.deepEqual(r.main, { busyMinutes: 6, waitingMinutes: 40, questions: 1, questionMinutes: 20, messages: 3, goAheads: 0, sleepMinutes: 0 });
   assert.equal(r.stalls.top.length, 1);
   assert.deepEqual([r.stalls.top[0].agent, r.stalls.top[0].cause, Math.round(r.stalls.top[0].seconds / 60)], ['main session', 'approval wait', 600]);
-  assert.match(format(r), /^Main session: busy 6m, waiting on you 40m \(1 question open 20m; 3 messages from you\)$/m);
+  assert.match(format(r), /^Main session: busy 6m, waiting on you 40m \(1 question open 20m; 3 messages from you, 0 only a go-ahead\)$/m);
   assert.equal(measure(proj, { home, since: at(700) }).main.messages, 1);
+});
+
+test('metrics leaves out sleep, counts go-aheads and does not count a resumed session twice', () => {
+  const home = tmp();
+  const proj = tmp();
+  const key = path.resolve(proj).replace(/[^A-Za-z0-9]/g, '-');
+  const dir = path.join(home, 'projects', key);
+  fs.mkdirSync(dir, { recursive: true });
+  const ms = (min) => Date.UTC(2026, 0, 1, 0, min);
+  const at = (min) => new Date(ms(min)).toISOString();
+  const say = (min, text) => ({ uuid: `s${min}`, type: 'assistant', timestamp: at(min), message: { content: [{ type: 'text', text }] } });
+  const you = (min, text) => ({ uuid: `y${min}`, type: 'user', timestamp: at(min), message: { content: text } });
+  const use = (min, id, name, input) => ({ uuid: `u${id}`, type: 'assistant', timestamp: at(min), message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const res = (min, id) => ({ uuid: `r${id}`, type: 'user', timestamp: at(min), message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }] } });
+  const first = [
+    you(0, 'build it'),
+    // The computer slept through this edit: 2 minutes awake, not a 402-minute stall.
+    use(1, 'e', 'Edit', { file_path: 'a.js' }), res(403, 'e'),
+    // This one sat 30 minutes with the computer awake: only a permission prompt explains it.
+    use(404, 'w', 'Write', { file_path: 'b.js' }), res(434, 'w'),
+    say(435, 'commit?'), you(436, 'Commit and push'), say(437, 'next?'), you(438, 'Start T-044 too'),
+    say(439, 'done'), you(440, 'Start over with a different layout for the page'),
+  ];
+  const write = (name, entries) => fs.writeFileSync(path.join(dir, name), entries.map((e) => JSON.stringify(e)).join('\n'));
+  write('s1.jsonl', first);
+  // Resuming a session copies its entries, same uuids, into a new file.
+  write('s2.jsonl', [...first, say(441, 'ok'), you(442, 'yes')]);
+
+  const r = measure(proj, { home, sleeps: [[ms(2), ms(300)], [ms(290), ms(402)]] });
+  assert.equal(r.main.messages, 5);
+  assert.equal(r.main.goAheads, 3);
+  assert.equal(r.main.sleepMinutes, 400);
+  assert.deepEqual(r.stalls.top.map((s) => [s.tool, s.cause, Math.round(s.seconds / 60)]), [['Write', 'approval wait', 30]]);
+  assert.match(format(r), /5 messages from you, 3 only a go-ahead/);
+  assert.match(format(r), /Asleep during calls: 400m, left out/);
+  assert.match(format(measure(proj, { home, sleeps: null })), /Sleep not measured/);
+});
+
+test('metrics ignores bookkeeping entries and survives entries written out of time order', () => {
+  const home = tmp();
+  const proj = tmp();
+  const dir = path.join(home, 'projects', path.resolve(proj).replace(/[^A-Za-z0-9]/g, '-'));
+  const sub = path.join(dir, 's1', 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  const ms = (min) => Date.UTC(2026, 0, 1, 0, min);
+  const e = (type, min, content, more = {}) => ({ type, timestamp: new Date(ms(min)).toISOString(), message: { content }, ...more });
+  const save = (file, entries) => fs.writeFileSync(file, entries.map((x) => JSON.stringify(x)).join('\n'));
+  save(path.join(dir, 's1.jsonl'), [
+    e('assistant', 0, [{ type: 'text', text: 'commit?' }]),
+    // Claude Code writes these just before your message; they must not hide the 20-minute wait.
+    { type: 'queue-operation', timestamp: new Date(ms(20)).toISOString() }, { type: 'attachment', timestamp: new Date(ms(20)).toISOString() },
+    e('user', 20, 'yes'),
+    e('assistant', 21, [{ type: 'text', text: 'done' }]),
+    e('user', 50, 'This session is being continued from a previous conversation.', { isCompactSummary: true }),
+  ]);
+  save(path.join(sub, 'agent-1.jsonl'), [
+    e('assistant', 0, [{ type: 'tool_use', id: 'a', name: 'Read', input: {} }]),
+    e('user', 1, [{ type: 'tool_result', tool_use_id: 'a', content: 'ok' }]),
+    e('assistant', 500, [{ type: 'text', text: 'late' }]), e('assistant', 2, [{ type: 'text', text: 'early' }]), e('user', 501, 'more'),
+  ]);
+  fs.writeFileSync(path.join(sub, 'agent-1.meta.json'), JSON.stringify({ agentType: 'orchestra:implementer' }));
+  const r = measure(proj, { home, sleeps: [[ms(10), ms(499)]] });
+  assert.equal(r.agents[0].totalMinutes, 3);
+  const awake = measure(proj, { home });
+  assert.equal(awake.main.waitingMinutes, 20);
+  // Asleep for part of the wait: only the awake part counts.
+  assert.equal(measure(proj, { home, sleeps: [[ms(5), ms(12)]] }).main.waitingMinutes, 13);
+  assert.equal(awake.main.messages, 1);
+});
+
+test('metrics reads sleep periods from Windows power events', () => {
+  assert.deepEqual(parseSleepEvents('2026-12-21T07:00:37.6259902Z|2026-12-21T14:19:17.1982603Z\r\nbad|line\r\n'),
+    [[Date.parse('2026-12-21T07:00:37.625Z'), Date.parse('2026-12-21T14:19:17.198Z')]]);
+});
+
+test('metrics counts review fix rounds per task from the review log', () => {
+  const log = [
+    '## 2026-12-10 — T-001 — code — reviewer', '## 2026-12-10 — T-001 — fix round 1', '## 2026-12-10 — T-001 — fix round 1, design re-review', '## 2026-12-10 — T-001 — design re-review',
+    '### 2026-12-18 — T-002 code review', '### 2026-12-18 — T-002 fix round and re-review', 'T-002 fix round, in the text',
+    '### 2026-12-19 — T-002 design re-review', '## 2026-12-20 — T-003 — code — reviewer',
+  ].join('\r\n');
+  assert.deepEqual(reviewRounds(log), { tasks: 3, fixRounds: 3, max: 2, maxTask: 'T-002' });
+  assert.deepEqual(reviewRounds(log, '2026-12-19T00:00:00Z'), { tasks: 2, fixRounds: 1, max: 1, maxTask: 'T-002' });
+  assert.equal(reviewRounds(''), null);
 });
 
 test('copied rule blocks must match in every file', () => {

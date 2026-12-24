@@ -20,9 +20,9 @@ Not every task needs every agent. The tier decides. A new project's first sprint
 | `/orchestra:architecture` | Approved requirements | `SYSTEM_ARCHITECTURE.md`, ADRs, `stack` | Yes |
 | `/orchestra:ui-design` | A brief (`direct`), a UI task (`build`) or rendered UI (`review`) | `docs/design/DESIGN.md`, `SCREENS.md`; design findings in `REVIEW_LOG.md` | Yes, on the direction; to waive a Critical or High finding |
 | `/orchestra:sprint-planning` | Approved architecture | Task files, sprint file with its demo goal | Yes; and once at sprint end to accept the verified tasks |
-| `/orchestra:feature-implementation` | One task | Code, tests, status `implemented-unverified` | Plan confirmation on standard and full tiers |
+| `/orchestra:feature-implementation` | One task | Code, tests, status `implemented-unverified`; after `verified`, a local commit and the next sprint task | Only for an open decision or a departure from approved documents |
 | `/orchestra:testing` | Task or diff | Verification log, status `in-review` | No |
-| `/orchestra:code-review` | The diff | Findings in `REVIEW_LOG.md`; on a pass, status `verified` (through the acceptance verifier on standard and full tiers, after the design review for UI tasks) | To waive a Critical or High finding |
+| `/orchestra:code-review` | The diff | Findings in `REVIEW_LOG.md`; on a pass, status `verified` (through the acceptance verifier on standard and full tiers, with the design review for UI tasks) | To waive a Critical or High finding or accept a risk; fixes start without asking |
 | `/orchestra:security-review` | The diff | Findings with scope and limits | Same |
 | `/orchestra:release` | Accepted tasks | Checklist, release notes | Yes, before any push or deploy |
 | `/orchestra:project-handover` | The project | `HANDOVER.md` | No |
@@ -63,7 +63,7 @@ Orchestra imposes no framework or library. `init` detects what a project uses (f
 |---|---|---|
 | `direct` | After requirements, before UI code | Sets the direction, tokens, components, interactions and screen states; writes `docs/design/DESIGN.md` and `docs/design/SCREENS.md`; stops for your approval |
 | `build` | While a UI task is implemented | Tokens only, every state, a bounded capture round; departures are recorded as exceptions |
-| `review` | After code review passes | Reviews the rendered result against the approved design; reports only; opens with what was and was not verified |
+| `review` | Alongside code review | Reviews the rendered result against the approved design; its findings join the same fix round; opens with what was and was not verified |
 
 It scales to the work: a small change follows the design file and skips the rest. On the standard and full tiers a UI task needs an approved design file before it is planned and a passing design review before acceptance; the light tier needs neither. It researches references on the web only if you agree, and sends nothing outside the project without approval. gstack `/plan-design-review` and `/design-review` are run only when you ask for them. The reasons are in [ADR-0003](docs/decisions/ADR-0003-own-ui-design.md).
 
@@ -86,7 +86,9 @@ Every report and comment follows [`standards/concise-output.md`](standards/conci
 
 ## What needs your approval, always
 
-Push, merge, deploy, destructive migrations, credential changes, overwriting existing files, waiving a required gate or a Critical or High finding, and accepting a sprint's tasks at its demo.
+Push, merge, deploy, production changes, destructive migrations, credential changes, overwriting existing files, waiving a required gate or a Critical or High finding, and accepting a sprint's tasks at its demo.
+
+Approving a sprint also approves local commits of its verified tasks and starting the next one. Review findings are fixed without asking (`/orchestra:code-review`, Fix rounds).
 
 ## Known limitations
 

@@ -4,6 +4,7 @@
 // Main-session time is split into Claude working, the work waiting on you, and commands stuck on a prompt.
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { claudeHome } from './doctor.mjs';
 import { loadProject } from './lib/tasks.mjs';
@@ -12,6 +13,12 @@ import { findSecrets } from './lib/secrets.mjs';
 const CHECK_RE = /\b(test|tests|test:\w+|lint|typecheck|tsc|build|vitest|jest|pytest|playwright|eslint|phpunit|rspec)\b/;
 // Commands that finish in seconds. When one of them "takes" ten minutes, it was waiting for an approval.
 const QUICK_RE = /^(rm|cat|grep|sed|echo|ls|cp|mv|mkdir|touch|head|tail|find|wc|git (status|diff|log|add|show))\b/;
+
+// Tools that finish in seconds: a long wait on one of them, with the computer awake, was a permission prompt.
+const QUICK_TOOLS = /^(Read|Edit|MultiEdit|Write|NotebookEdit|Glob|Grep)$/;
+// Your messages that only say go on: "yes", "commit and push", "start T-044 too", "fix the three open Mediums".
+const GO_AHEAD_RE = /^(yes|yep|ok|okay|sure|go|go ahead|continue|proceed|do it|approved?|push|commit|merge|fix|start)\b/i;
+const GO_AHEAD_MAX_WORDS = 7;
 
 const DOC_RE = /\.(md|mdx|txt|rst)$/i;
 const TEST_RE = /(^|[\\/])(tests?|__tests__|specs?)[\\/]|[._-](test|spec)\.[a-z0-9]+$|(^|[\\/])test_[^\\/]*$/i;
@@ -63,13 +70,17 @@ export function transcriptDirs(projectDir, home = claudeHome()) {
     .map((n) => path.join(base, n));
 }
 
-function readJsonl(file) {
+// The turns of a transcript in time order. Other entries (attachments, queue and request records) are over half the
+// bytes and sit between a reply and your next message, which would hide the wait; some entries are written late.
+function readTurns(file) {
   const out = [];
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    try { out.push(JSON.parse(line)); } catch { /* a truncated last line is normal while a session runs */ }
+    if (!line.includes('"user"') && !line.includes('"assistant"')) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; /* a truncated last line is normal while a session runs */ }
+    if (e.timestamp && (e.type === 'user' || e.type === 'assistant')) out.push(e);
   }
-  return out;
+  return out.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
 }
 
 // The leading command of a shell line, without `cd x &&` and `VAR=value` prefixes.
@@ -91,10 +102,60 @@ function waitBeforeRun(seconds, resultText) {
   return moved ? Math.max(0, seconds - Number(moved[1])) : null;
 }
 
-export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } = {}) {
+// Milliseconds of [from, to] the computer slept. `sleeps` is sorted and has no overlaps (mergeSleeps).
+function asleep(from, to, sleeps) {
+  let total = 0;
+  for (const [a, b] of sleeps) total += Math.max(0, Math.min(to, b) - Math.max(from, a));
+  return total;
+}
+
+function mergeSleeps(sleeps) {
+  const out = [];
+  for (const [a, b] of [...sleeps].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+// Lines of `sleep|wake` ISO times, as readSleeps prints them.
+export function parseSleepEvents(text) {
+  return text.split(/\r?\n/).map((l) => l.trim().split('|').map((x) => Date.parse(x)))
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a);
+}
+
+// Sleep periods from the Windows event log; null when they cannot be read (other systems, or a failed query).
+function readSleeps() {
+  if (process.platform !== 'win32') return null;
+  const script = "$ErrorActionPreference='Stop'; try { Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Power-Troubleshooter';Id=1} | ForEach-Object { $d=@{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name]=$_.'#text' }; $d.SleepTime + '|' + $d.WakeTime } } catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { exit 1 } }";
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  return r.status === 0 ? parseSleepEvents(r.stdout) : null;
+}
+
+// Fix rounds per task, from the review log's headings that name a date and a task.
+export function reviewRounds(text, since = null) {
+  const rounds = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^#{2,4}\s+(\d{4}-\d{2}-\d{2})\b.*?\b(T-\d+)\b(.*)$/.exec(line);
+    if (!m || (since && m[1] < since.slice(0, 10))) continue;
+    if (!rounds.has(m[2])) rounds.set(m[2], { numbered: new Set(), other: 0 });
+    const task = rounds.get(m[2]);
+    const n = /fix round (\d+)/i.exec(m[3]);
+    if (n) task.numbered.add(n[1]);
+    else if (/fix(es)? round|re-review/i.test(m[3])) task.other++;
+  }
+  if (!rounds.size) return null;
+  // Numbered rounds may have a second heading for their re-review; older logs have no numbers.
+  for (const [id, x] of rounds) rounds.set(id, x.numbered.size || x.other);
+  const [maxTask, max] = [...rounds].reduce((a, b) => (b[1] > a[1] ? b : a));
+  return { tasks: rounds.size, fixRounds: [...rounds.values()].reduce((a, n) => a + n, 0), max, maxTask };
+}
+
+export function analyseRun(entries, { stallSeconds = 600, checkCommands = [], sleeps = [] } = {}) {
   const pending = new Map();
   const times = [];
-  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '', questions: 0, questionSeconds: 0,
+  const run = { seconds: 0, tools: 0, toolSeconds: 0, checks: 0, stalls: [], report: '', questions: 0, questionSeconds: 0, sleepSeconds: 0,
     lines: { codeAdded: 0, codeRemoved: 0, testAdded: 0, testRemoved: 0, overwrites: 0 } };
   const written = new Map();
   let lastText = '';
@@ -105,7 +166,7 @@ export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } =
     const t = Date.parse(e.timestamp);
     times.push(t);
     // A long gap with no tool call pending is the agent sitting finished before a follow-up; not run time.
-    if (prev !== null && (pending.size || t - prev < stallSeconds * 1000)) run.seconds += (t - prev) / 1000;
+    if (prev !== null && (pending.size || t - prev < stallSeconds * 1000)) run.seconds += (t - prev - asleep(prev, t, sleeps)) / 1000;
     prev = t;
     const content = e.message?.content;
     if (!Array.isArray(content)) continue;
@@ -124,14 +185,16 @@ export function analyseRun(entries, { stallSeconds = 600, checkCommands = [] } =
         const result = typeof b.content === 'string' ? b.content
           : Array.isArray(b.content) ? b.content.map((x) => x?.text ?? '').join('\n') : '';
         if (/^(Edit|MultiEdit|Write)$/.test(call.name)) countLines(call.name, call.input, result, run.lines, written);
-        const seconds = (t - call.t) / 1000;
+        const slept = asleep(call.t, t, sleeps) / 1000;
+        const seconds = (t - call.t) / 1000 - slept;
+        run.sleepSeconds += slept;
         run.toolSeconds += seconds;
         // A question waits on the user by design: counted as a question, not as a stuck command.
         if (call.name === 'AskUserQuestion') { run.questions++; run.questionSeconds += seconds; continue; }
         if (seconds >= stallSeconds) {
           const lead = leadingCommand(call.cmd);
           const wait = waitBeforeRun(seconds, result);
-          const cause = (wait !== null ? wait >= stallSeconds : call.cmd && allQuick(call.cmd)) ? 'approval wait' : 'slow command';
+          const cause = (wait !== null ? wait >= stallSeconds : call.cmd ? allQuick(call.cmd) : QUICK_TOOLS.test(call.name)) ? 'approval wait' : 'slow command';
           const shown = findSecrets(call.cmd).length ? '<contains a secret; not shown>' : (lead || call.name).replace(/\s+/g, ' ').slice(0, 70);
           run.stalls.push({ seconds, tool: call.name, cause, command: shown });
         }
@@ -151,7 +214,8 @@ const AWAY_GAP = 60 * 60e3;
 function analyseMain(entries, opts) {
   const run = analyseRun(entries, opts);
   const questionIds = new Set();
-  let busy = 0, waiting = 0, messages = 0, prev = null;
+  const sleeps = opts.sleeps ?? [];
+  let busy = 0, waiting = 0, messages = 0, goAheads = 0, prev = null;
   // Resumed and compacted sessions write entries out of time order.
   const timed = entries.filter((e) => e.timestamp).sort((x, y) => Date.parse(x.timestamp) - Date.parse(y.timestamp));
   for (const e of timed) {
@@ -159,43 +223,58 @@ function analyseMain(entries, opts) {
     const content = Array.isArray(e.message?.content) ? e.message.content : [];
     for (const b of content) if (b.type === 'tool_use' && b.name === 'AskUserQuestion') questionIds.add(b.id);
     const human = isHumanMessage(e);
-    if (human) messages++;
+    if (human) { messages++; if (isGoAhead(humanText(e))) goAheads++; }
     if (prev !== null) {
       const gap = t - prev;
       const answered = human || content.some((b) => b.type === 'tool_result' && questionIds.has(b.tool_use_id));
-      if (gap <= BUSY_GAP) busy += gap;
-      else if (gap <= AWAY_GAP && answered) waiting += gap;
+      const awake = gap - asleep(prev, t, sleeps);
+      if (awake <= BUSY_GAP) busy += awake;
+      else if (awake <= AWAY_GAP && answered) waiting += awake;
     }
     prev = t;
   }
-  return { busy, waiting, messages, questions: run.questions, questionSeconds: run.questionSeconds, stalls: run.stalls };
+  return { busy, waiting, messages, goAheads, sleepSeconds: run.sleepSeconds, questions: run.questions, questionSeconds: run.questionSeconds, stalls: run.stalls };
 }
 
 // Your messages are plain text; tool results, notifications and command wrappers are not.
 function isHumanMessage(e) {
-  if (e.type !== 'user' || e.isMeta || e.isSidechain) return false;
-  const c = e.message?.content;
-  const text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join(' ') : '';
-  return text.trim() !== '' && !text.trimStart().startsWith('<');
+  if (e.type !== 'user' || e.isMeta || e.isSidechain || e.isCompactSummary) return false;
+  const text = humanText(e).trim();
+  return text !== '' && !text.startsWith('<') && !/^(This session is being continued from a previous|\[Request interrupted)/.test(text);
 }
 
-export function measure(projectDir, { home = claudeHome(), since = null, stallMinutes = 10 } = {}) {
+function humanText(e) {
+  const c = e.message?.content;
+  return typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join(' ') : '';
+}
+
+function isGoAhead(text) {
+  return words(text) <= GO_AHEAD_MAX_WORDS && GO_AHEAD_RE.test(text.trim());
+}
+
+// `sleeps`: periods [start, end] in ms the computer slept, or null when unknown.
+export function measure(projectDir, { home = claudeHome(), since = null, stallMinutes = 10, sleeps = [] } = {}) {
   const gates = loadProject(projectDir)?.gates ?? {};
   const checkCommands = Object.values(gates).map((g) => g?.command).filter((c) => c && c !== 'manual');
-  const opts = { stallSeconds: stallMinutes * 60, checkCommands };
+  const opts = { stallSeconds: stallMinutes * 60, checkCommands, sleeps: mergeSleeps(sleeps ?? []) };
   const byAgent = new Map();
   const replies = [];
-  const main = { busyMinutes: 0, waitingMinutes: 0, questions: 0, questionMinutes: 0, messages: 0 };
+  const main = { busyMinutes: 0, waitingMinutes: 0, questions: 0, questionMinutes: 0, messages: 0, goAheads: 0, sleepMinutes: 0 };
+  // A resumed session starts with a copy of the earlier one's entries, same uuids: count each entry once.
+  const seen = new Set();
   const mainStalls = [];
   const dirs = transcriptDirs(projectDir, home);
+  // Not written since `since`: nothing in it can count. Saves reading hundreds of MB.
+  const stale = (file) => since && fs.statSync(file).mtimeMs < Date.parse(since);
   for (const dir of dirs) {
     for (const name of fs.readdirSync(dir)) {
       const full = path.join(dir, name);
-      if (name.endsWith('.jsonl')) {
+      if (name.endsWith('.jsonl') && !stale(full)) {
         let last = null;
         const kept = [];
-        for (const e of readJsonl(full)) {
+        for (const e of readTurns(full)) {
           if (since && e.timestamp && e.timestamp < since) continue;
+          if (e.uuid) { if (seen.has(e.uuid)) continue; seen.add(e.uuid); }
           kept.push(e);
           if (e.type === 'assistant' && Array.isArray(e.message?.content))
             for (const b of e.message.content) if (b.type === 'text' && b.text?.trim()) last = b.text;
@@ -207,6 +286,8 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
         main.questions += s.questions;
         main.questionMinutes += s.questionSeconds / 60;
         main.messages += s.messages;
+        main.goAheads += s.goAheads;
+        main.sleepMinutes += s.sleepSeconds / 60;
         mainStalls.push(...s.stalls.map((x) => ({ agent: 'main session', ...x })));
       }
       const sub = path.join(full, 'subagents');
@@ -215,8 +296,8 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
         let meta;
         try { meta = JSON.parse(fs.readFileSync(path.join(sub, f), 'utf8')); } catch { continue; }
         const log = path.join(sub, f.replace(/\.meta\.json$/, '.jsonl'));
-        if (!meta.agentType || !fs.existsSync(log)) continue;
-        const run = analyseRun(readJsonl(log), opts);
+        if (!meta.agentType || !fs.existsSync(log) || stale(log)) continue;
+        const run = analyseRun(readTurns(log), opts);
         if (!run.seconds || (since && run.start < since)) continue;
         if (!byAgent.has(meta.agentType)) byAgent.set(meta.agentType, []);
         byAgent.get(meta.agentType).push(run);
@@ -240,9 +321,11 @@ export function measure(projectDir, { home = claudeHome(), since = null, stallMi
   }).sort((a, b) => b.totalMinutes - a.totalMinutes);
   const stalls = [...byAgent.entries()].flatMap(([agent, runs]) => runs.flatMap((r) => r.stalls.map((s) => ({ agent, ...s }))))
     .concat(mainStalls).sort((a, b) => b.seconds - a.seconds);
-  for (const k of ['busyMinutes', 'waitingMinutes', 'questionMinutes']) main[k] = Math.round(main[k]);
+  for (const k of ['busyMinutes', 'waitingMinutes', 'questionMinutes', 'sleepMinutes']) main[k] = Math.round(main[k]);
+  const reviewLog = path.join(projectDir, loadProject(projectDir)?.paths?.docs ?? 'docs', 'quality', 'REVIEW_LOG.md');
   return {
-    transcriptDirs: dirs.length, since,
+    transcriptDirs: dirs.length, since, sleepMeasured: sleeps !== null,
+    reviews: fs.existsSync(reviewLog) ? reviewRounds(fs.readFileSync(reviewLog, 'utf8'), since) : null,
     agents, main,
     replies: { count: replies.length, medianWords: median(replies), p90Words: p90(replies), maxWords: replies.length ? Math.max(...replies) : 0 },
     stalls: { approvalWaitMinutes: stalls.filter((s) => s.cause === 'approval wait').reduce((a, s) => a + s.seconds / 60, 0), top: stalls.slice(0, 5) },
@@ -262,7 +345,10 @@ export function format(r) {
   const overwrites = r.agents.reduce((a, x) => a + x.overwrites, 0);
   if (r.agents.length) lines.push(`Lines: median added/removed per run, docs left out.${overwrites ? ` ${overwrites} whole-file overwrite${overwrites > 1 ? 's' : ''} of a file the run had not written count every line as added.` : ''}`);
   const q = r.main;
-  lines.push(`Main session: busy ${m(q.busyMinutes)}, waiting on you ${m(q.waitingMinutes)} (${q.questions} question${q.questions === 1 ? '' : 's'} open ${m(q.questionMinutes)}; ${q.messages} message${q.messages === 1 ? '' : 's'} from you)`);
+  lines.push(`Main session: busy ${m(q.busyMinutes)}, waiting on you ${m(q.waitingMinutes)} (${q.questions} question${q.questions === 1 ? '' : 's'} open ${m(q.questionMinutes)}; ${q.messages} message${q.messages === 1 ? '' : 's'} from you, ${q.goAheads} only a go-ahead)`);
+  if (!r.sleepMeasured) lines.push('Sleep not measured on this system: time the computer slept counts as run or stuck time.');
+  else if (q.sleepMinutes) lines.push(`Asleep during calls: ${m(q.sleepMinutes)}, left out of every figure`);
+  if (r.reviews) lines.push(`Fix rounds: ${r.reviews.fixRounds} over ${r.reviews.tasks} reviewed task${r.reviews.tasks === 1 ? '' : 's'}, most ${r.reviews.max} (${r.reviews.maxTask})`);
   lines.push(`Replies to you: ${r.replies.count}, median ${r.replies.medianWords} words, p90 ${r.replies.p90Words}, max ${r.replies.maxWords}`);
   if (r.stalls.top.length) {
     lines.push(`Stuck commands (${m(r.stalls.approvalWaitMinutes)} waiting for approval):`);
@@ -274,7 +360,7 @@ export function format(r) {
 function main(argv) {
   const arg = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
   const project = arg('--project') ?? '.';
-  const result = measure(project, { since: arg('--since'), stallMinutes: Number(arg('--stall-minutes') ?? 10) });
+  const result = measure(project, { since: arg('--since'), stallMinutes: Number(arg('--stall-minutes') ?? 10), sleeps: readSleeps() });
   console.log(argv.includes('--json') ? JSON.stringify(result, null, 2) : format(result));
   return 0;
 }

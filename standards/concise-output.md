@@ -14,7 +14,7 @@ Not checked: <what was not run or not verified, and why> | nothing
 ```
 
 - **🔴 Urgent** blocks the next step now: a failing gate, an open Critical or High finding, a blocked task, an approval the work is waiting on.
-- **🟡 Needs you** does not block yet: a Medium finding, an open question, a choice between options, something unverified.
+- **🟡 Needs you** does not block yet: an open question, a choice between options, a risk to accept, something unverified. Never a finding the fix rounds cover, a commit, or whether to start the next task of an approved sprint.
 - **🟢 Done** is finished with evidence. One line, however much was done.
 - The marker always comes with its word, never alone. One item per line, most urgent first. Several items of one kind: one line each, same marker.
 - About 80 words, 8 lines at most, unless the reader asked for detail. Evidence (commands, logs, criteria tables) goes in the task file or review log, linked by path.

@@ -20,7 +20,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/standards/severity.md`, `${CLAUDE_PLUGIN_ROOT}/stand
 4. **Controls and tests.** Confirm there is a test for each authorization rule and each validation rule the change adds.
 5. **Classify.** Severity plus confirmed or potential. A confirmed finding has a concrete path from input to impact.
 6. **Log.** Append a block to `docs/quality/REVIEW_LOG.md` with scope and limits.
-7. **Critical finding.** Stop and tell the user immediately. Do not wait for the report.
+7. **Critical finding.** Tell the user immediately, before the report. For a task, start the fix round without waiting for an answer.
 
 ## Rules
 
@@ -35,3 +35,5 @@ Findings one line each, then `🔴 Urgent: blocked (…)` or `🟢 Done: Result:
 ## Gate
 
 Open Critical or High findings block the task. Only the user can waive one, in writing in the review log.
+
+For a task, findings are fixed without asking, in the fix rounds of `/orchestra:code-review`; accepting a risk instead of fixing it is the user's decision.

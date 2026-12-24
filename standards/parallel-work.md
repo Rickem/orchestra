@@ -6,6 +6,7 @@ Run independent tasks in parallel by default; a sprint's parallel group starts t
 
 - Each task lists the files or modules it owns. Two running tasks never own the same file.
 - Define shared interfaces (types, API contracts, schemas) in their own task and finish it first.
+- **Adding a file.** A task that needs a file outside its `files` list (a caller, test, fixture, config or translation the change must reach) adds it to the list without asking, unless it is a protected path, a dependency manifest, a token or theme file, or listed by another task that is `in-progress`, `implemented-unverified` or `in-review`. Search the task files, and in a worktree also use the list from the dispatching session, since task files there can be out of date. Name each added file in the report. Behaviour beyond the task is still out of scope, and the rule on changing existing tests (`/orchestra:testing`) still holds.
 - One branch or worktree per concurrent task. Use `superpowers:using-git-worktrees` when available. Keep worktrees in a git-ignored folder or outside the repository.
 - Integrate through a reviewed diff. Rerun the test gate on the integrated branch, not only on each branch.
 - Resolve conflicts deliberately. Never discard another agent's work to make a merge easier.
